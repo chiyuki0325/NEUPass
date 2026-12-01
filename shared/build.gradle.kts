@@ -56,7 +56,7 @@ kotlin {
                 implementation(libs.reorderable)
                 implementation(libs.pangu)
                 implementation(libs.material.kolor)
-                implementation("com.tencent.kuiklybase:resource-compose:0.0.1-neupass.21")
+                implementation("com.tencent.kuiklybase:resource-compose:0.0.1-neupass.23")
                 implementation("com.ctrip.flight.mmkv:mmkv-kotlin:$mmkvKotlinVersion")
             }
         }
