@@ -39,6 +39,8 @@ kotlin {
                 implementation(libs.compose.runtime)
                 implementation(libs.compose.foundation)
                 implementation(libs.compose.material3)
+                implementation(libs.miuix.ui)
+                implementation(libs.miuix.preference)
                 implementation("org.jetbrains.compose.material3.adaptive:adaptive:1.2.0-alpha03")
                 implementation(libs.compose.ui)
                 implementation(libs.compose.ui.backhandler)

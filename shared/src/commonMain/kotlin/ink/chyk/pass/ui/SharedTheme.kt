@@ -5,7 +5,35 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import com.materialkolor.rememberDynamicColorScheme
+import ink.chyk.pass.PlatformTheme
 import ink.chyk.pass.repositories.SettingsRepository
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
+
+@Composable
+internal fun AppUiTheme(content: @Composable () -> Unit) {
+    val style by SettingsRepository.uiStyle.collectAsState()
+    PlatformTheme {
+        // 在设置页切换风格时，当前页面和各个 Tab 的返回栈随内容一起保留。
+        val appContent = remember { movableContentOf<@Composable () -> Unit> { it() } }
+        CompositionLocalProvider(LocalUiStyle provides style) {
+            when (style) {
+                UiStyle.MATERIAL3 -> appContent(content)
+                UiStyle.MIUIX -> {
+                    val dark = isSystemInDarkTheme()
+                    val primary = MaterialTheme.colorScheme.primary
+                    val onPrimary = MaterialTheme.colorScheme.onPrimary
+                    val colors = remember(dark, primary, onPrimary) {
+                        if (dark) darkColorScheme(primary = primary, onPrimary = onPrimary)
+                        else lightColorScheme(primary = primary, onPrimary = onPrimary)
+                    }
+                    MiuixTheme(colors = colors) { appContent(content) }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun SharedAppTheme(

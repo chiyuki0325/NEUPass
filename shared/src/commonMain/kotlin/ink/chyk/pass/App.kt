@@ -7,15 +7,14 @@ import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.unit.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.*
 import androidx.lifecycle.viewmodel.navigation3.*
 import androidx.navigation3.runtime.*
 import androidx.navigation3.scene.*
 import androidx.navigation3.ui.*
 import com.ctrip.flight.mmkv.*
-import com.tencent.tmm.kmmresource.compose.*
-import com.tencent.tmm.kmmresource.resource.*
 import ink.chyk.pass.features.apps.*
 import ink.chyk.pass.features.courses.*
 import ink.chyk.pass.features.courses.editor.*
@@ -26,18 +25,17 @@ import ink.chyk.pass.features.others.*
 import ink.chyk.pass.features.profile.*
 import ink.chyk.pass.features.settings.*
 import ink.chyk.pass.repositories.*
-import ink.chyk.pass.resources.*
 import ink.chyk.pass.ui.*
 import kotlinx.serialization.*
 
 private const val ROOT_SECTION_METADATA_KEY = "ink.chyk.pass.rootSection"
 
 @Serializable
-enum class RootSection(val label: String, val route: String, val icon: ImageResource) {
-  COURSES("课表", "courses", MR.images.ic_fluent_calendar_24_filled),
-  ECODE("一码通", "ecode", MR.images.ic_fluent_qr_code_24_filled),
-  APPS("应用", "apps", MR.images.ic_fluent_apps_24_filled),
-  PROFILE("我的", "profile", MR.images.ic_fluent_person_24_filled),
+enum class RootSection(val label: String, val route: String, val icon: ImageVector) {
+  COURSES("课表", "courses", RootNavigationIcons.Calendar),
+  ECODE("一码通", "ecode", RootNavigationIcons.QrCode),
+  APPS("应用", "apps", RootNavigationIcons.Apps),
+  PROFILE("我的", "profile", RootNavigationIcons.Person),
 }
 
 fun rootSection(route: String?): RootSection =
@@ -58,7 +56,7 @@ fun App(
     }
   }
 
-  PlatformTheme {
+  AppUiTheme {
     when (window) {
       AppWindow.Login -> LoginScreen(viewModel { LoginViewModel() }) {
         navigator.open(AppWindow.Main(), AppWindowOpenMode.RESET)
@@ -305,40 +303,6 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.mainWindowTransition(
 
 private val Scene<NavKey>.rootSection: RootSection
   get() = (previousEntries.firstOrNull() ?: entries.first()).metadata.getValue(ROOT_SECTION_METADATA_KEY) as RootSection
-
-@Composable
-private fun RootNavigationBar(selected: RootSection, onSelect: (RootSection) -> Unit) {
-  NavigationBar(windowInsets = platformNavigationBarWindowInsets()) {
-    Row(Modifier.padding(horizontal = 8.dp)) {
-      RootSection.entries.forEach { item ->
-        NavigationBarItem(
-          selected = item == selected,
-          label = { Text(item.label) },
-          icon = { Icon(painterResource(item.icon), item.label) },
-          onClick = { onSelect(item) },
-        )
-      }
-    }
-  }
-}
-
-@Composable
-private fun RootNavigationRail(selected: RootSection, onSelect: (RootSection) -> Unit) {
-  NavigationRail(modifier = Modifier.padding(top = 8.dp)) {
-    RootSection.entries.forEachIndexed { index, item ->
-      NavigationRailItem(
-        selected = item == selected,
-        label = { Text(item.label) },
-        icon = { Icon(painterResource(item.icon), item.label) },
-        alwaysShowLabel = true,
-        onClick = { onSelect(item) },
-      )
-      if (index != RootSection.entries.lastIndex) {
-        Spacer(Modifier.weight(1f, fill = false).heightIn(max = 16.dp))
-      }
-    }
-  }
-}
 
 @Composable
 expect fun PlatformTheme(content: @Composable () -> Unit)

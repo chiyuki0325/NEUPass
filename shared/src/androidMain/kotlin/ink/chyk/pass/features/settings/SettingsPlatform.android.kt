@@ -32,27 +32,29 @@ private fun createCoursesShortcut() {
 }
 
 @Composable
-actual fun PlatformSpecificSettings(onOpenWebPage: (String) -> Unit) {
-  SettingsCard(
-    stringResource(MR.strings.create_courses_shortcut),
-    stringResource(MR.strings.create_courses_shortcut_description),
-    MR.images.ic_fluent_calendar_24_regular,
+internal actual fun platformSettingsLinks(onOpenWebPage: (String) -> Unit): List<SettingsLink> {
+  val shortcut = SettingsLink(
+    title = stringResource(MR.strings.create_courses_shortcut),
+    description = stringResource(MR.strings.create_courses_shortcut_description),
+    icon = MR.images.ic_fluent_calendar_24_regular,
     onClick = ::createCoursesShortcut,
   )
+  if (!isDebug) return listOf(shortcut)
 
-  if (!isDebug) return
-
-  SettingsCard(
-    stringResource(MR.strings.debug_tbs_kernel),
-    "debugtbs.qq.com",
-    MR.images.ic_fluent_code_24_regular,
-    onClick = { onOpenWebPage("https://debugtbs.qq.com") },
-  )
-  SettingsCard(
-    stringResource(MR.strings.debug_x5_kernel),
-    "debugx5.qq.com",
-    MR.images.ic_fluent_code_24_regular,
-    onClick = { onOpenWebPage("https://debugx5.qq.com") },
+  return listOf(
+    shortcut,
+    SettingsLink(
+      title = stringResource(MR.strings.debug_tbs_kernel),
+      description = "debugtbs.qq.com",
+      icon = MR.images.ic_fluent_code_24_regular,
+      onClick = { onOpenWebPage("https://debugtbs.qq.com") },
+    ),
+    SettingsLink(
+      title = stringResource(MR.strings.debug_x5_kernel),
+      description = "debugx5.qq.com",
+      icon = MR.images.ic_fluent_code_24_regular,
+      onClick = { onOpenWebPage("https://debugx5.qq.com") },
+    ),
   )
 }
 

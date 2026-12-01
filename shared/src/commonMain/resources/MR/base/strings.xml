@@ -97,6 +97,8 @@
     <string name="request_failed_title">请求失败！</string>
     <string name="request_failed_content">可能是网络连接失败，\n也可能是服务器出现问题。\n请检查网络连接，然后重试。</string>
     <string name="settings">设置</string>
+    <string name="ui_style">界面风格</string>
+    <string name="ui_style_description">切换应用的设计风格。</string>
     <string name="theme_colors">应用配色</string>
     <string name="theme_colors_description">选择应用使用的主题颜色。</string>
     <string name="custom_theme_color_description">在调色盘中选择一种主题颜色。</string>

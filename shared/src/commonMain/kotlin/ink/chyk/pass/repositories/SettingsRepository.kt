@@ -1,6 +1,7 @@
 package ink.chyk.pass.repositories
 
 import com.ctrip.flight.mmkv.defaultMMKV
+import ink.chyk.pass.ui.UiStyle
 import ink.chyk.pass.utils.AppLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +21,7 @@ object SettingsRepository {
   private const val KEY_PRINT_RESPONSE_BODY = "print_response_body"
   private const val KEY_THEME_SEED_COLOR = "theme_seed_color"
   private const val KEY_USE_SYSTEM_DYNAMIC_COLOR = "use_system_dynamic_color"
+  private const val KEY_UI_STYLE = "ui_style"
 
   private val mmkv by lazy { defaultMMKV() }
   private var loggingSettingsInitialized = false
@@ -39,6 +41,11 @@ object SettingsRepository {
     MutableStateFlow(mmkv.getBoolean(KEY_USE_SYSTEM_DYNAMIC_COLOR, true))
   }
   val useSystemDynamicColor get() = _useSystemDynamicColor.asStateFlow()
+  private val _uiStyle by lazy {
+    val storedStyle = mmkv.getString(KEY_UI_STYLE)
+    MutableStateFlow(UiStyle.entries.firstOrNull { it.id == storedStyle } ?: UiStyle.MATERIAL3)
+  }
+  val uiStyle get() = _uiStyle.asStateFlow()
 
   fun initializeLoggingSettings() {
     if (loggingSettingsInitialized) return
@@ -64,6 +71,11 @@ object SettingsRepository {
   fun setUseSystemDynamicColor(value: Boolean) {
     mmkv[KEY_USE_SYSTEM_DYNAMIC_COLOR] = value
     _useSystemDynamicColor.value = value
+  }
+
+  fun setUiStyle(value: UiStyle) {
+    mmkv[KEY_UI_STYLE] = value.id
+    _uiStyle.value = value
   }
 
   /** 一码通页面是否主动调高屏幕亮度。 */
