@@ -11,6 +11,9 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -77,8 +80,10 @@ internal object Hitokoto {
           mmkv.removeValueForKey(CACHE_KEY)
         }
       }
-      // 所有分类下载成功后再保存整份缓存，后续启动可直接离线使用。
-      val downloaded = categories.flatMap { downloadCategory(it) }
+      // 并行下载各分类，全部成功后再保存整份缓存，后续启动可直接离线使用。
+      val downloaded = coroutineScope {
+        categories.map { category -> async { downloadCategory(category) } }.awaitAll().flatten()
+      }
       check(downloaded.isNotEmpty()) { "句库为空" }
       mmkv[CACHE_KEY] = json.encodeToString(downloaded.map { listOf(it.first, it.second) })
       quotes = downloaded
