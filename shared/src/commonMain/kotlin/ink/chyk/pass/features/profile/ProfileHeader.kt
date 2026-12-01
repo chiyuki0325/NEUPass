@@ -30,9 +30,9 @@ fun ProfileHeader(
   val userInfo by viewModel.userInfo.collectAsState()
   val redactSensitiveInfo by SettingsRepository.redactSensitiveInfo.collectAsState()
   // 开发时用固定的姓名、学号和邮箱展示个人资料，便于截图时隐藏真实身份。
-  val displayName = if (redactSensitiveInfo) "董慧敏" else userInfo?.name.orEmpty()
-  val displayStudentId = if (redactSensitiveInfo) "20241024" else userInfo?.xgh.orEmpty()
-  val displayEmail = if (redactSensitiveInfo) "20241024@stu.neu.edu.cn" else userInfo?.email.orEmpty()
+  val displayName = if (redactSensitiveInfo) "示例用户" else userInfo?.name.orEmpty()
+  val displayStudentId = if (redactSensitiveInfo) "00000000" else userInfo?.xgh.orEmpty()
+  val displayEmail = if (redactSensitiveInfo) "student@example.invalid" else userInfo?.email.orEmpty()
 
   // 头像由门户 API 拉取，字节统一在 common 解码。
   val avatar by produceState<ImageBitmap?>(null, userInfo?.avatar) {
@@ -54,61 +54,52 @@ fun ProfileHeader(
     onAvatarSelected()
   }
 
-  var avatarHeight by remember { mutableIntStateOf(0) }
-  val heightDp = with(androidx.compose.ui.platform.LocalDensity.current) {
-    avatarHeight.toDp().takeIf { it > 0.dp } ?: 120.dp
-  }
-
-  Row(
-    modifier = Modifier
-      .fillMaxWidth()
-      .padding(horizontal = 16.dp)
-      .onSizeChanged {
-        avatarHeight = it.height
-      }
+  val info = userInfo
+  BoxWithConstraints(
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
   ) {
-    if (userInfo != null) {
-      // 头像
-      Avatar(
-        picker = picker,
-        avatar = avatar,
-        heightDp = heightDp,
-      )
-      Spacer(modifier = Modifier.width(16.dp))
-      // 文字
-      Column {
-        Text(
-          text = displayName,
-          style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-          text = "${userInfo!!.depart} ${userInfo!!.identity}\n学号: $displayStudentId\n邮箱: $displayEmail",
-          style = MaterialTheme.typography.bodyMedium,
-          modifier = Modifier.clickable {
-            platformCopyText(userInfo!!.xgh, userInfo!!.xgh)
-            platformNotify("已复制学号")
-          },
-          maxLines = 3,
-          overflow = TextOverflow.Ellipsis
-        )
+    val avatarSize = minOf(120.dp, maxWidth * 0.45f)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      if (info == null) {
+        AvatarSkeleton(Modifier.size(avatarSize))
+      } else {
+        Avatar(picker, avatar, Modifier.size(avatarSize))
       }
-    } else {
-      ProfileHeaderSkeleton()
+      Spacer(Modifier.width(16.dp))
+      Column(Modifier.weight(1f)) {
+        if (info == null) {
+          ProfileDetailsSkeleton()
+        } else {
+          Text(
+            text = displayName,
+            style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold),
+          )
+          Spacer(Modifier.height(8.dp))
+          Text(
+            text = "${info.depart} ${info.identity}\n学号: $displayStudentId\n邮箱: $displayEmail",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.clickable {
+              platformCopyText(info.xgh, info.xgh)
+              platformNotify("已复制学号")
+            },
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
     }
   }
 }
 
 
 @Composable
-fun Avatar(
+private fun Avatar(
   picker: UploadAvatarPicker,
   avatar: ImageBitmap?,
-  heightDp: Dp = 120.dp,
+  modifier: Modifier,
 ) {
   Box(
-    modifier = Modifier
-      .height(heightDp)
+    modifier = modifier
       .clip(RoundedCornerShape(8.dp))
       .clickable { picker.launch() }
   ) {
@@ -116,55 +107,33 @@ fun Avatar(
       Image(
         bitmap = avatar,
         contentDescription = "Avatar",
-        modifier = Modifier.height(heightDp),
+        modifier = Modifier.matchParentSize(),
         contentScale = ContentScale.Fit,
       )
     } else {
-      AvatarSkeleton()
+      AvatarSkeleton(Modifier.matchParentSize())
     }
   }
 }
 
 @Composable
-fun ProfileHeaderSkeleton() {
+private fun ProfileDetailsSkeleton() {
   val nameStyle = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold)
   val bodyStyle = MaterialTheme.typography.bodyMedium
 
-  Row(
-    modifier = Modifier
-      .fillMaxWidth()
-      .height(IntrinsicSize.Min)
-  ) {
-    // 头像占位
-    AvatarSkeleton()
-
-    Spacer(modifier = Modifier.width(16.dp))
-
-    Column {
-      // 姓名行：匹配 24.sp Bold 的高度
-      TextSkeleton(style = nameStyle, width = 120.dp)
-
-      Spacer(modifier = Modifier.height(8.dp))
-
-      // 详情信息块：匹配 bodyMedium 的高度
-      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // 部门 + 身份
-        TextSkeleton(style = bodyStyle, widthFraction = 0.75f)
-        // 学号
-        TextSkeleton(style = bodyStyle, widthFraction = 0.5f)
-        // 邮箱
-        TextSkeleton(style = bodyStyle, widthFraction = 0.85f)
-      }
-    }
+  TextSkeleton(style = nameStyle, width = 120.dp)
+  Spacer(Modifier.height(8.dp))
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    TextSkeleton(style = bodyStyle, widthFraction = 0.75f)
+    TextSkeleton(style = bodyStyle, widthFraction = 0.5f)
+    TextSkeleton(style = bodyStyle, widthFraction = 0.85f)
   }
 }
 
 @Composable
-fun AvatarSkeleton() {
+private fun AvatarSkeleton(modifier: Modifier) {
   Box(
-    modifier = Modifier
-      .width(96.dp)
-      .fillMaxHeight()
+    modifier = modifier
       .clip(RoundedCornerShape(8.dp))
       .shimmerBackground()
   )
