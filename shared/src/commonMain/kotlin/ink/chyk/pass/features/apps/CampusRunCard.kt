@@ -5,14 +5,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -31,6 +32,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ink.chyk.pass.LoadingState
+import ink.chyk.pass.api.campus_run.BeforeRunResponse
+import ink.chyk.pass.api.campus_run.GetTermRunRecordResponse
 import ink.chyk.pass.resources.MR
 import com.tencent.tmm.kmmresource.compose.stringResource
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -38,7 +41,8 @@ import kotlinx.serialization.ExperimentalSerializationApi
 
 @ExperimentalSerializationApi
 @Composable
-fun CampusRunCard(
+internal fun CampusRunCard(
+  components: AppsComponents,
   mgr: CampusRunManager,
   onOpenCampusRun: (String) -> Unit,
 ) {
@@ -52,141 +56,125 @@ fun CampusRunCard(
   val beforeRun = mgr.beforeRun.collectAsState()
   val termRunRecord = mgr.termRunRecord.collectAsState()
 
-  AppCard(
-    // 校园跑图标
-    icon = MR.images.ic_fluent_run_48_regular,
-    // 校园跑标题
-    title = stringResource(MR.strings.campus_run),
+  components.CampusRunSummary(
     // 当前学期名字 或者 加载失败字样
-    subtitle = buildAnnotatedString {
-      append(
-        when (loadingState.value) {
-          LoadingState.LOADING, LoadingState.PARTIAL_SUCCESS -> stringResource(MR.strings.loading)
-          LoadingState.FAILED -> stringResource(MR.strings.no_network)
-          LoadingState.SUCCESS -> termName.value
-            // 略加修改
-            .replace("~", " ~ ")
-            .replace("学年", "").let {
-              it
-            }
-        }
-      )
+    subtitle = when (loadingState.value) {
+      LoadingState.LOADING, LoadingState.PARTIAL_SUCCESS -> stringResource(MR.strings.loading)
+      LoadingState.FAILED -> stringResource(MR.strings.no_network)
+      LoadingState.SUCCESS -> termName.value.replace("~", " ~ ").replace("学年", "")
     },
-    // 还在 go 还在 go
-    jumpButtonIcon = MR.images.ic_golang,
     // partial success 时已经取得登录 url
-    jumpButtonEnabled = loadingState.value == LoadingState.PARTIAL_SUCCESS || loadingState.value == LoadingState.SUCCESS,
-    // 进入校园跑按钮
-    jumpButtonClick = {
-      mgr.startCampusRun(onOpenCampusRun)
-    }
-  ) {
-    if (loadingState.value == LoadingState.SUCCESS) {
-      // 成功之后绘制剩余的内容
-      val fontSize = 15.sp
+    enabled = loadingState.value == LoadingState.PARTIAL_SUCCESS || loadingState.value == LoadingState.SUCCESS,
+    // 进入校园跑
+    onOpen = { mgr.startCampusRun(onOpenCampusRun) },
+    details = if (loadingState.value == LoadingState.SUCCESS) {
+      { CampusRunDetails(components, mgr, beforeRun.value, termRunRecord.value) }
+    } else null,
+  )
+}
+// CampusRunCard end
 
-      Spacer(modifier = Modifier.height(8.dp))
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CampusRunDetails(
+  components: AppsComponents,
+  mgr: CampusRunManager,
+  beforeRun: BeforeRunResponse?,
+  termRunRecord: GetTermRunRecordResponse?,
+) {
+  // 成功之后绘制剩余的内容
+  val fontSize = 15.sp
 
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .animateContentSize(),
-      ) {
-        Text(
-          // 今日已有 123 名 xdx 完成跑步
+  Column(Modifier.fillMaxWidth().animateContentSize()) {
+    components.DetailsText(
+      // 今日已有 123 名 xdx 完成跑步
+      buildAnnotatedString {
+        append("今日已有 ")
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+          append(beforeRun?.today_run_user_num.toString())
+        }
+        append(" 名校友完成跑步")
+      },
+      fontSize = fontSize,
+    )
+
+    val distance = termRunRecord?.total_score_distance
+    val pair = mgr.distanceColorAndTextPair(distance)
+
+    FlowRow {
+      components.DetailsText(
+        buildAnnotatedString {
+          append("本学期有效跑步 ")
+          withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+            append(termRunRecord?.total_score_num)
+          }
+          append(" 次，")
+        },
+        modifier = Modifier.alignByBaseline(),
+        fontSize = fontSize,
+      )
+
+      Box(modifier = Modifier.wrapContentSize().alignByBaseline()) {
+        // 用于存储文字的宽度
+        var textWidth by remember { mutableIntStateOf(0) }
+
+        components.DetailsText(
           buildAnnotatedString {
-            append("今日已有 ")
+            append("共 ")
             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-              append(beforeRun.value?.today_run_user_num.toString())
+              append(distance)
             }
-            append(" 名校友完成跑步")
+            append(" 公里")
+          },
+          onTextLayout = { textLayoutResult: TextLayoutResult ->
+            textWidth = textLayoutResult.size.width
           },
           fontSize = fontSize,
+          modifier = Modifier.align(Alignment.CenterStart),
         )
 
-        val distance = termRunRecord.value?.total_score_distance
-        val pair = mgr.distanceColorAndTextPair(distance)
-
-        Row(
-          verticalAlignment = Alignment.Top
+        // 绘制下划线, generated by DeepSeek
+        Canvas(
+          modifier = Modifier
+            .width(textWidth.dp) // 根据文字宽度设置 Canvas 宽度
+            .height(2.dp)
+            .align(Alignment.BottomStart)
+            .offset(y = 1.dp)
         ) {
-          Text(
-            buildAnnotatedString {
-              append("本学期有效跑步 ")
-              withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                append(termRunRecord.value?.total_score_num)
-              }
-              append(" 次，")
-            },
-            fontSize = fontSize
+          // 计算下划线的位置
+          val canvasHeight = size.height
+
+          // 绘制下划线
+          drawLine(
+            color = pair.first,
+            start = Offset(0f, canvasHeight / 2),
+            end = Offset(textWidth.toFloat(), canvasHeight / 2),
+            strokeWidth = 2.dp.toPx(),
           )
-
-          Box(modifier = Modifier.wrapContentSize()) {
-            // 用于存储文字的宽度
-            var textWidth by remember { mutableIntStateOf(0) }
-
-            Text(
-              buildAnnotatedString {
-                append("共 ")
-                withStyle(
-                  SpanStyle(
-                    fontWeight = FontWeight.Bold,
-                  )
-                ) {
-                  append(distance)
-                }
-                append(" 公里")
-              },
-              onTextLayout = { textLayoutResult: TextLayoutResult ->
-                textWidth = textLayoutResult.size.width
-              },
-              fontSize = fontSize,
-              modifier = Modifier.align(Alignment.CenterStart)
-            )
-
-            // 绘制下划线, generated by DeepSeek
-            Canvas(
-              modifier = Modifier
-                .width(textWidth.dp) // 根据文字宽度设置 Canvas 宽度
-                .height(2.dp)
-                .align(Alignment.BottomStart)
-            ) {
-              // 计算下划线的位置
-              val canvasHeight = size.height
-
-              // 绘制下划线
-              drawLine(
-                color = pair.first,
-                start = Offset(0f, canvasHeight / 2),
-                end = Offset(textWidth.toFloat(), canvasHeight / 2),
-                strokeWidth = 2.dp.toPx()
-              )
-            }
-          }
         }
+      }
+    }
 
-        // 鼓励语
-        Text(stringResource(pair.second), fontSize = fontSize)
+    // 鼓励语
+    components.DetailsText(stringResource(pair.second), fontSize = fontSize)
 
-        Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(16.dp))
 
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-          // 七天进度
-          beforeRun.value?.weekData?.list?.forEach {
-            DailyProgressCircle(it.date, it.distance, modifier = Modifier.weight(1f))
-          }
-        }
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      // 七天进度
+      beforeRun?.weekData?.list?.forEach {
+        DailyProgressCircle(components, it.date, it.distance, modifier = Modifier.weight(1f))
       }
     }
   }
 }
-// CampusRunCard end
 
 @Composable
-fun DailyProgressCircle(
+private fun DailyProgressCircle(
+  components: AppsComponents,
   date: String,
   distance: String,
   modifier: Modifier = Modifier
@@ -206,18 +194,14 @@ fun DailyProgressCircle(
     Box(
       contentAlignment = Alignment.Center,
     ) {
-      CircularProgressIndicator(
-        progress = {
-          distanceFloat / dailyMax
-        }
-      )
-      Text(
+      components.RunProgress(distanceFloat / dailyMax)
+      components.DetailsText(
         text = distance,
         modifier = Modifier.align(Alignment.Center),
         fontSize = if (distance == "0") 14.sp else 12.sp
       )
     }
-    Text(
+    components.DetailsText(
       text = "周$date",
       fontSize = 12.sp,
     )

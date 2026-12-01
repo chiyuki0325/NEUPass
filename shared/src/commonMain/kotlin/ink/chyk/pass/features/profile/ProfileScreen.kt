@@ -1,29 +1,19 @@
 package ink.chyk.pass.features.profile
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.*
-import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.draw.*
-import androidx.compose.ui.unit.*
+import com.tencent.tmm.kmmresource.compose.stringResource
 import ink.chyk.pass.*
-import ink.chyk.pass.components.*
 import ink.chyk.pass.features.others.RequestErrorScreen
-import ink.chyk.pass.resources.MR
-import ink.chyk.pass.repositories.CourseRepository
 import ink.chyk.pass.repositories.CacheResult
+import ink.chyk.pass.repositories.CourseRepository
+import ink.chyk.pass.resources.MR
+import ink.chyk.pass.ui.LocalUiStyle
+import ink.chyk.pass.ui.UiStyle
 import ink.chyk.pass.utils.AppLog
 import kotlinx.coroutines.*
-import com.tencent.tmm.kmmresource.compose.painterResource
-import com.tencent.tmm.kmmresource.compose.stringResource
-import com.tencent.tmm.kmmresource.resource.ImageResource
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
   viewModel: ProfileViewModel,
@@ -38,11 +28,7 @@ fun ProfileScreen(
   val netBalanceResult by viewModel.netBalance.collectAsState()
   val cardBalance = cardBalanceResult?.value
   val netBalance = netBalanceResult?.value
-  val netBalanceFloat by remember(netBalance) {
-    derivedStateOf {
-      netBalance?.valueString?.toFloatOrNull()
-    }
-  }
+  val netBalanceFloat = netBalance?.valueString?.toFloatOrNull()
 
   val loadingState by viewModel.loadingState.collectAsState()
 
@@ -80,128 +66,50 @@ fun ProfileScreen(
   }
 
   var isRefreshing by remember { mutableStateOf(false) }
-  val loadComplete by remember { derivedStateOf { loadingState == LoadingState.SUCCESS } }
-
-  PullToRefreshBox(
+  val loadComplete = loadingState == LoadingState.SUCCESS
+  val state = ProfileUiState(
+    cardBalance = if (cardBalance != null) {
+      "${stringResource(MR.strings.campus_card_balance)} ${cardBalance.valueString} ${cardBalance.unit}"
+    } else "",
+    netBalance = if (netBalance != null) {
+      val amount = netBalanceFloat?.let {
+        // 保留两位小数
+        if (it < 0) stringResource(MR.strings.lack_balance) else formatTwoDecimals(it.toDouble())
+      }
+      "${stringResource(MR.strings.network_balance)} $amount ${netBalance.unit}"
+    } else "",
+    cardBalanceCached = cardBalanceResult is CacheResult.Cached,
+    netBalanceCached = netBalanceResult is CacheResult.Cached,
+    loadComplete = loadComplete,
     isRefreshing = isRefreshing,
+  )
+  val actions = ProfileActions(
     onRefresh = {
       isRefreshing = true
-      viewModel.refreshUserInfo {
-        isRefreshing = false
+      viewModel.refreshUserInfo { isRefreshing = false }
+    },
+    onRecharge = viewModel::recharge,
+    onExportCourses = {
+      scope.launch {
+        try {
+          platformExportCourses(CourseRepository.exportCalendarString())
+        } catch (error: CancellationException) {
+          throw error
+        } catch (error: Exception) {
+          AppLog.e("CourseCalendar", "导出课表失败：${error.message}")
+          platformNotify(exportFailed)
+        }
       }
     },
-    modifier = Modifier
-      .fillMaxSize()
-      .padding(innerPadding)
-      .padding(top = 64.dp, start = 8.dp, end = 8.dp, bottom = 16.dp)
-  ) {
-    LazyColumn(
-      modifier = Modifier
-        .fillMaxSize()
-    ) {
-      // 头像、名称、学号等信息
-      item("header") {
-        ProfileHeader(viewModel, onAvatarSelected = { showUploadAvatarDialog.value = true })
-        Spacer(modifier = Modifier.height(64.dp))
-      }
-
-      // 功能列表
-
-      // 校园卡
-      item("campus_card") {
-        RowButton(
-          iconResource = MR.images.ic_fluent_contact_card_24_regular,
-          text = stringResource(MR.strings.campus_card),
-          content = if (cardBalance != null) "${stringResource(MR.strings.campus_card_balance)} ${cardBalance?.valueString} ${cardBalance?.unit}" else "",
-          contentModifier = Modifier.shimmerContent(
-            isLoading = cardBalanceResult is CacheResult.Cached,
-            durationMillis = 1000,
-            sweepWidth = 1.5f,
-          ),
-          clickable = false
-        )
-      }
-
-      item("net_balance") {
-        RowButton(
-          iconResource = MR.images.ic_fluent_desktop_signal_24_regular,
-          text = stringResource(MR.strings.network),
-          content = if (netBalance != null) "${stringResource(MR.strings.network_balance)} ${
-            netBalanceFloat?.let {
-              // 保留两位小数
-              if (it < 0) stringResource(MR.strings.lack_balance) else formatTwoDecimals(it.toDouble())
-            }
-          } ${netBalance?.unit}" else "",
-          contentModifier = Modifier.shimmerContent(
-            isLoading = netBalanceResult is CacheResult.Cached,
-            durationMillis = 1000,
-            sweepWidth = 1.5f,
-          ),
-          clickable = false
-        )
-      }
-
-      item("recharge") {
-        RowButton(
-          iconResource = MR.images.ic_fluent_payment_24_regular,
-          text = stringResource(MR.strings.recharge),
-          clickable = true,
-          enabled = loadComplete,
-          onClick = { viewModel.recharge() }
-        )
-      }
-
-      item("export_courses") {
-        RowButton(
-          iconResource = MR.images.ic_fluent_calendar_24_regular,
-          text = stringResource(MR.strings.export_courses),
-          // content = stringResource(R.string.export_courses_description),
-          clickable = true,
-          onClick = {
-            scope.launch {
-              try {
-                platformExportCourses(CourseRepository.exportCalendarString())
-              } catch (error: CancellationException) {
-                throw error
-              } catch (error: Exception) {
-                AppLog.e("CourseCalendar", "导出课表失败：${error.message}")
-                platformNotify(exportFailed)
-              }
-            }
-          }
-        )
-      }
-
-      item("logout") {
-        RowButton(
-          iconResource = MR.images.ic_fluent_person_swap_24_regular,
-          text = stringResource(MR.strings.logout_account),
-          clickable = true,
-          onClick = { showLogoutDialog.value = true }
-        )
-      }
-
-      item("settings") {
-        RowButton(
-          iconResource = MR.images.ic_fluent_settings_24_regular,
-          text = stringResource(MR.strings.settings),
-          clickable = true,
-          onClick = {
-            // 跳转到设置页面
-            onOpenSettings()
-          }
-        )
-      }
-
-      item("about") {
-        RowButton(
-          iconResource = MR.images.ic_fluent_book_information_24_regular,
-          text = stringResource(MR.strings.about),
-          clickable = true,
-          onClick = { showAboutDialog.value = true }
-        )
-      }
-    }
+    onLogout = { showLogoutDialog.value = true },
+    onOpenSettings = onOpenSettings,
+    onAbout = { showAboutDialog.value = true },
+  )
+  val header = rememberProfileHeaderState(viewModel) { showUploadAvatarDialog.value = true }
+  val listState = rememberLazyListState()
+  when (LocalUiStyle.current) {
+    UiStyle.MATERIAL3 -> ProfileMaterialContent(state, actions, header, listState, innerPadding)
+    UiStyle.MIUIX -> ProfileMiuixContent(state, actions, header, listState, innerPadding)
   }
 
   LogoutConfirmationDialog(
@@ -236,53 +144,23 @@ fun ProfileScreen(
   )
 }
 
-@Composable
-fun RowButton(
-  iconResource: ImageResource,
-  text: String,
-  content: String? = null,
-  // 如果为空字符串则使用骨架图
-  clickable: Boolean = false,
-  enabled: Boolean = true,
-  contentModifier: Modifier = Modifier,
-  onClick: () -> Unit = {}
-) {
-  Row(
-    modifier = Modifier
-      .fillMaxWidth()
-      .height(48.dp)
-      .padding(horizontal = 16.dp)
-      .clip(RoundedCornerShape(8.dp))
-      .then(if (clickable && enabled) Modifier.clickable(onClick = onClick) else Modifier),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
-  ) {
-    Icon(
-      painter = painterResource(iconResource),
-      contentDescription = text
-    )
-    Spacer(modifier = Modifier.width(16.dp))
-    Text(text)
-    if (content != null) {
-      Spacer(modifier = Modifier.width(8.dp))
-      if (content.isEmpty()) {
-        TextSkeleton(widthFraction = 0.4f)
-      } else {
-        Text(content, color = MaterialTheme.colorScheme.secondary, modifier = contentModifier)
-      }
-    }
-    Spacer(modifier = Modifier.weight(1f))
-    if (clickable) {
-      Icon(
-        painter = painterResource(MR.images.ic_fluent_chevron_right_20_filled),
-        contentDescription = "前往",
-        tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-      )
-    } else {
-      Box {}
-    }
-  }
-}
+internal data class ProfileUiState(
+  val cardBalance: String,
+  val netBalance: String,
+  val cardBalanceCached: Boolean,
+  val netBalanceCached: Boolean,
+  val loadComplete: Boolean,
+  val isRefreshing: Boolean,
+)
+
+internal data class ProfileActions(
+  val onRefresh: () -> Unit,
+  val onRecharge: () -> Unit,
+  val onExportCourses: () -> Unit,
+  val onLogout: () -> Unit,
+  val onOpenSettings: () -> Unit,
+  val onAbout: () -> Unit,
+)
 
 private fun formatTwoDecimals(value: Double): String {
   val scaled = kotlin.math.round(value * 100).toLong()

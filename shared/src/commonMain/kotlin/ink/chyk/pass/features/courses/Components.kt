@@ -6,6 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
@@ -16,6 +17,12 @@ import ink.chyk.pass.components.*
 import ink.chyk.pass.models.*
 import ink.chyk.pass.resources.*
 import kotlinx.datetime.*
+import ink.chyk.pass.ui.LocalUiStyle
+import ink.chyk.pass.ui.UiStyle
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 import kotlin.math.*
 
 // 本文件中存放 日视图/周视图 公用的组件
@@ -45,11 +52,14 @@ fun NoCoursesSplash(date: LocalDate, text: String, onImportCourses: () -> Unit) 
           .sizeIn(maxWidth = 200.dp, maxHeight = 200.dp)
       )
       Spacer(modifier = Modifier.height(8.dp))
-      Text(
-        text,
-        style = MaterialTheme.typography.headlineMedium,
-        textAlign = TextAlign.Center,
-      )
+      when (LocalUiStyle.current) {
+        UiStyle.MATERIAL3 -> Text(
+          text, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center,
+        )
+        UiStyle.MIUIX -> MiuixText(
+          text, style = MiuixTheme.textStyles.title2, textAlign = TextAlign.Center,
+        )
+      }
       Spacer(modifier = Modifier.height(8.dp))
       ImportCoursesButton(onImportCourses)
     }
@@ -64,11 +74,14 @@ fun ColumnSeparator(text: String, dark: Boolean) {
     verticalAlignment = Alignment.CenterVertically,
   ) {
     // 早午晚标题
-    Text(
-      text = text,
-      style = MaterialTheme.typography.bodyMedium,
-      modifier = Modifier.padding(vertical = 8.dp)
-    )
+    when (LocalUiStyle.current) {
+      UiStyle.MATERIAL3 -> Text(
+        text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp),
+      )
+      UiStyle.MIUIX -> MiuixText(
+        text, style = MiuixTheme.textStyles.footnote1, modifier = Modifier.padding(vertical = 8.dp),
+      )
+    }
     Spacer(modifier = Modifier.width(8.dp))
 
     // 这是一条可爱的分割线
@@ -76,16 +89,83 @@ fun ColumnSeparator(text: String, dark: Boolean) {
       modifier = Modifier
         .height(1.dp)
         .fillMaxWidth(),
-      color = if (dark) Color.DarkGray else Color.LightGray
+      color = if (LocalUiStyle.current == UiStyle.MIUIX) MiuixTheme.colorScheme.dividerLine
+      else if (dark) Color.DarkGray else Color.LightGray
     ) {}
   }
 }
+
+private data class CourseDetailField(
+  val value: String,
+  val label: StringResource,
+  val icon: ImageResource,
+)
 
 @Composable
 fun CourseDetailDialog(
   it: Course,
   onDismissRequest: () -> Unit,
-  onEdit: (key: String) -> Unit
+  onEdit: (key: String) -> Unit,
+) {
+  val fields = listOf(
+    CourseDetailField(
+      it.name,
+      MR.strings.course_name,
+      MR.images.ic_fluent_book_information_24_regular
+    ),
+    CourseDetailField(
+      it.location,
+      MR.strings.course_location,
+      MR.images.ic_fluent_location_24_regular
+    ),
+    CourseDetailField(
+      it.teacher,
+      MR.strings.course_teacher,
+      MR.images.ic_fluent_person_note_24_regular
+    ),
+    CourseDetailField(
+      it.campus?.fullName ?: stringResource(MR.strings.unknown),
+      MR.strings.campus,
+      MR.images.ic_fluent_building_home_24_regular
+    ),
+    CourseDetailField(
+      (it.genre ?: CourseGenre.OTHER).displayName,
+      MR.strings.course_icon,
+      (it.genre ?: CourseGenre.OTHER).iconResource
+    ),
+    CourseDetailField(
+      it.classes ?: stringResource(MR.strings.whole_school),
+      MR.strings.course_classes,
+      MR.images.ic_fluent_people_team_24_regular
+    ),
+    CourseDetailField(
+      it.credit ?: stringResource(MR.strings.unknown),
+      MR.strings.course_credit,
+      MR.images.ic_fluent_ribbon_star_24_regular
+    ),
+    CourseDetailField(
+      it.code ?: stringResource(MR.strings.unknown),
+      MR.strings.course_code,
+      MR.images.ic_fluent_code_circle_24_regular
+    ),
+    CourseDetailField(
+      it.serial ?: stringResource(MR.strings.unknown),
+      MR.strings.course_serial,
+      MR.images.ic_fluent_balloon_24_regular
+    ),
+  )
+  val edit = { onEdit(it.key) }
+  when (LocalUiStyle.current) {
+    UiStyle.MATERIAL3 -> CourseDetailMaterialContent(fields, onDismissRequest, edit)
+    UiStyle.MIUIX -> CourseDetailMiuixContent(fields, onDismissRequest, edit)
+  }
+}
+
+@Composable
+private fun CourseDetailMaterialContent(
+  fields: List<CourseDetailField>,
+  onDismissRequest: () -> Unit,
+  onEdit: () -> Unit,
 ) {
   val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
   Dialog(
@@ -108,58 +188,16 @@ fun CourseDetailDialog(
               .fillMaxWidth()
               .verticalScroll(rememberScrollState())
           ) {
-            CourseDetailDialogItem(
-              it.name,
-              MR.strings.course_name,
-              MR.images.ic_fluent_book_information_24_regular
-            )
-            CourseDetailDialogItem(
-              it.location,
-              MR.strings.course_location,
-              MR.images.ic_fluent_location_24_regular
-            )
-            CourseDetailDialogItem(
-              it.teacher,
-              MR.strings.course_teacher,
-              MR.images.ic_fluent_person_note_24_regular
-            )
-            CourseDetailDialogItem(
-              it.campus?.fullName ?: stringResource(MR.strings.unknown),
-              MR.strings.campus,
-              MR.images.ic_fluent_building_home_24_regular
-            )
-            CourseDetailDialogItem(
-              (it.genre ?: CourseGenre.OTHER).displayName,
-              MR.strings.course_icon,
-              (it.genre ?: CourseGenre.OTHER).iconResource
-            )
-            CourseDetailDialogItem(
-              it.classes ?: stringResource(MR.strings.whole_school),
-              MR.strings.course_classes,
-              MR.images.ic_fluent_people_team_24_regular
-            )
-            CourseDetailDialogItem(
-              it.credit ?: stringResource(MR.strings.unknown),
-              MR.strings.course_credit,
-              MR.images.ic_fluent_ribbon_star_24_regular
-            )
-            CourseDetailDialogItem(
-              it.code ?: stringResource(MR.strings.unknown),
-              MR.strings.course_code,
-              MR.images.ic_fluent_code_circle_24_regular
-            )
-            CourseDetailDialogItem(
-              it.serial ?: stringResource(MR.strings.unknown),
-              MR.strings.course_serial,
-              MR.images.ic_fluent_balloon_24_regular
-            )
+            fields.forEach { field ->
+              CourseDetailDialogItem(field.value, field.label, field.icon)
+            }
           }
           Row(
             horizontalArrangement = Arrangement.End,
             modifier = Modifier
               .fillMaxWidth()
           ) {
-            TextButton(onClick = { onEdit(it.key) }) {
+            TextButton(onClick = onEdit) {
               Text(stringResource(MR.strings.edit))
             }
             TextButton(onClick = onDismissRequest) {
@@ -175,7 +213,50 @@ fun CourseDetailDialog(
 
 
 @Composable
-fun CourseDetailDialogItem(
+private fun CourseDetailMiuixContent(
+  fields: List<CourseDetailField>,
+  onDismissRequest: () -> Unit,
+  onEdit: () -> Unit,
+) {
+  val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+  WindowDialog(
+    show = true,
+    title = stringResource(MR.strings.course_details),
+    onDismissRequest = onDismissRequest,
+  ) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Column(
+        modifier = Modifier.fillMaxWidth().heightIn(max = height * 0.55f)
+          .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        fields.forEach { field ->
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            MiuixIcon(painterResource(field.icon), contentDescription = null)
+            Column(Modifier.weight(1f)) {
+              MiuixText(
+                stringResource(field.label),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+              )
+              MiuixText(field.value, style = MiuixTheme.textStyles.body1, overflow = TextOverflow.Ellipsis)
+            }
+          }
+        }
+      }
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CourseActionButton(stringResource(MR.strings.close), onDismissRequest, Modifier.weight(1f))
+        CourseActionButton(stringResource(MR.strings.edit), onEdit, Modifier.weight(1f), primary = true)
+      }
+    }
+  }
+}
+
+@Composable
+private fun CourseDetailDialogItem(
   text: String,
   label: StringResource,
   icon: ImageResource,

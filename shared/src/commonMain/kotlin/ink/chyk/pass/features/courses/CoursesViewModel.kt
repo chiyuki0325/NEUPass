@@ -69,10 +69,7 @@ class CoursesViewModel : ViewModel() {
   }
 
   // 获取当周周日到周六的日期，用于周课表和底部日期栏
-  fun thisWeekDates(date: LocalDate): List<LocalDate> {
-    val weekStart = date.minus(date.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY)
-    return (0..6).map { weekStart.plus(it, DateTimeUnit.DAY) }
-  }
+  fun thisWeekDates(date: LocalDate): List<LocalDate> = courseWeekDates(date)
 
   // 判断日期是否在学期范围内（1-21 周）
   fun isDateInTerm(date: LocalDate): Boolean {
@@ -185,4 +182,9 @@ class CoursesViewModel : ViewModel() {
       ?.plus(TERM_DAY_COUNT, DateTimeUnit.DAY)
       ?.minus(1, DateTimeUnit.DAY)
 
+}
+
+internal fun courseWeekDates(date: LocalDate): List<LocalDate> {
+  val weekStart = date.minus(date.dayOfWeek.isoDayNumber % 7, DateTimeUnit.DAY)
+  return (0..6).map { weekStart.plus(it, DateTimeUnit.DAY) }
 }

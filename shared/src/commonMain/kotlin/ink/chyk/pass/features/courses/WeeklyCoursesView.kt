@@ -21,6 +21,12 @@ import ink.chyk.pass.models.*
 import ink.chyk.pass.resources.*
 import ink.chyk.pass.utils.*
 import kotlinx.coroutines.flow.*
+import ink.chyk.pass.ui.LocalUiStyle
+import ink.chyk.pass.ui.UiStyle
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 import kotlinx.datetime.*
 import kotlin.math.*
 
@@ -40,37 +46,52 @@ fun WeeklyCoursesView(
 ) {
   val gridHeightPercent = rememberGridHeightPercent()
   var showGridHeightDialog by remember { mutableStateOf(false) }
-
-  BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-    val gridHeight = maxHeight * (gridHeightPercent.value / 100f)
-    val pageWidth = maxWidth
-
-    Column(
-      modifier = Modifier.fillMaxSize()
-    ) {
-      WeekTitle(viewModel, dateState, switchView) { showGridHeightDialog = true }
-      Spacer(modifier = Modifier.height(8.dp))
-      WeekCoursesGridOuter(
-        viewModel = viewModel,
-        onImportCourses = onImportCourses,
-        onCreateCourse = onCreateCourse,
-        dateState = dateState,
-        isActive = isActive,
-        widthDp = pageWidth,
-        gridHeight = gridHeight,
-      )
-    }
-
-    // 编辑行高对话框
-    if (showGridHeightDialog) {
-      EditGridHeightDialog(
-        onDismissRequest = { showGridHeightDialog = false },
-        gridHeightPercent = gridHeightPercent,
-      )
-    }
+  val selectedCourse by viewModel.selectedCourse.collectAsState()
+  val date by dateState.collectAsState()
+  val today by viewModel.today.collectAsState()
+  val termStart = viewModel.termStartDate.collectAsState().value
+  val termEnd = viewModel.termEndDate.collectAsState().value
+  val coursesByDate by viewModel.coursesByDate.collectAsState()
+  val navigation by viewModel.pagerNavigation.collectAsState()
+  val dateInTerm = termStart != null && termEnd != null && date in termStart..termEnd
+  val pagerState = if (dateInTerm) {
+    rememberCoursesPagerState(viewModel, checkNotNull(termStart), daysPerPage = 7, isActive = isActive)
+  } else {
+    null
   }
 
-  val selectedCourse by viewModel.selectedCourse.collectAsState()
+  val state = WeeklyCoursesUiState(
+    date = date,
+    today = today,
+    termStart = termStart,
+    coursesByDate = coursesByDate,
+    weekNumber = if (termStart != null) viewModel.thisWeek(date) else 1,
+    gridHeightPercent = gridHeightPercent.value,
+    pagerState = pagerState,
+    userScrollEnabled = isActive && navigation.userScrollEnabled,
+  )
+  val actions = WeeklyCoursesActions(
+    onSwitchView = switchView,
+    onEditGridHeight = { showGridHeightDialog = true },
+    onImportCourses = onImportCourses,
+    onCreateCourse = onCreateCourse,
+    onCourseClick = viewModel::showCourseDetailDialog,
+  )
+  val scrollState = rememberScrollState()
+
+  when (LocalUiStyle.current) {
+    UiStyle.MATERIAL3 -> WeeklyCoursesMaterialContent(state, actions, scrollState)
+    UiStyle.MIUIX -> WeeklyCoursesMiuixContent(state, actions, scrollState)
+  }
+
+  // 编辑行高对话框
+  if (showGridHeightDialog) {
+    EditGridHeightDialog(
+      onDismissRequest = { showGridHeightDialog = false },
+      gridHeightPercent = gridHeightPercent.value,
+      onGridHeightChange = { gridHeightPercent.value = it },
+    )
+  }
 
   // 课程详情对话框
   selectedCourse?.let { course ->
@@ -82,22 +103,123 @@ fun WeeklyCoursesView(
   }
 }
 
+private data class WeeklyCoursesUiState(
+  val date: LocalDate,
+  val today: LocalDate,
+  val termStart: LocalDate?,
+  val coursesByDate: Map<LocalDate, List<RenderedCourse>>,
+  val weekNumber: Int,
+  val gridHeightPercent: Int,
+  val pagerState: PagerState?,
+  val userScrollEnabled: Boolean,
+)
+
+private data class WeeklyCoursesActions(
+  val onSwitchView: (CurrentCourseView) -> Unit,
+  val onEditGridHeight: () -> Unit,
+  val onImportCourses: () -> Unit,
+  val onCreateCourse: (Int, Int) -> Unit,
+  val onCourseClick: (String) -> Unit,
+)
+
+@Composable
+private fun WeeklyCoursesMaterialContent(
+  state: WeeklyCoursesUiState,
+  actions: WeeklyCoursesActions,
+  scrollState: ScrollState,
+) {
+  WeeklyCoursesContent(state, actions, scrollState) { modifier ->
+    val style = MaterialTheme.typography.headlineMedium
+    Text(
+      stringResource(MR.strings.current_week_overview, state.weekNumber),
+      style = style,
+      modifier = modifier,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = style.fontSize),
+    )
+  }
+}
+
+@Composable
+private fun WeeklyCoursesMiuixContent(
+  state: WeeklyCoursesUiState,
+  actions: WeeklyCoursesActions,
+  scrollState: ScrollState,
+) {
+  WeeklyCoursesContent(state, actions, scrollState) { modifier ->
+    val style = MiuixTheme.textStyles.title2
+    MiuixText(
+      stringResource(MR.strings.current_week_overview, state.weekNumber),
+      style = style,
+      modifier = modifier,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = style.fontSize),
+    )
+  }
+}
+
+@Composable
+private fun WeeklyCoursesContent(
+  state: WeeklyCoursesUiState,
+  actions: WeeklyCoursesActions,
+  scrollState: ScrollState,
+  title: @Composable (Modifier) -> Unit,
+) {
+  BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val gridHeight = maxHeight * (state.gridHeightPercent / 100f)
+    val pageWidth = maxWidth
+
+    Column(Modifier.fillMaxSize()) {
+      WeekTitle(actions, title)
+      Spacer(Modifier.height(8.dp))
+      WeekCoursesGridOuter(state, actions, scrollState, pageWidth, gridHeight)
+    }
+  }
+}
+
 @Composable
 private fun EditGridHeightDialog(
   onDismissRequest: () -> Unit,
-  gridHeightPercent: MutableState<Int>,
+  gridHeightPercent: Int,
+  onGridHeightChange: (Int) -> Unit,
 ) {
-  var inputValue by remember { mutableStateOf(gridHeightPercent.value.toString()) }
-  val newValue = inputValue.toIntOrNull()
-  val isValid = newValue != null && newValue in MIN_GRID_HEIGHT_PERCENT..MAX_GRID_HEIGHT_PERCENT
+  var inputValue by remember { mutableStateOf(gridHeightPercent.toString()) }
+  val newValue = inputValue.toIntOrNull()?.takeIf { it in MIN_GRID_HEIGHT_PERCENT..MAX_GRID_HEIGHT_PERCENT }
+  val isValid = newValue != null
+  val onInputChange: (String) -> Unit = { inputValue = it.filter(Char::isDigit) }
+  val onConfirm: () -> Unit = {
+    newValue?.let {
+      onGridHeightChange(it)
+      onDismissRequest()
+    }
+  }
+  when (LocalUiStyle.current) {
+    UiStyle.MATERIAL3 -> GridHeightMaterialContent(
+      inputValue, onInputChange, isValid, onConfirm, onDismissRequest,
+    )
+    UiStyle.MIUIX -> GridHeightMiuixContent(
+      inputValue, onInputChange, isValid, onConfirm, onDismissRequest,
+    )
+  }
+}
 
+@Composable
+private fun GridHeightMaterialContent(
+  inputValue: String,
+  onInputChange: (String) -> Unit,
+  isValid: Boolean,
+  onConfirm: () -> Unit,
+  onDismissRequest: () -> Unit,
+) {
   AlertDialog(
     onDismissRequest = onDismissRequest,
     title = { DialogTitle(MR.images.ic_fluent_resize_table_24_regular, "编辑单元格高度") },
     text = {
       OutlinedTextField(
         value = inputValue,
-        onValueChange = { inputValue = it.filter { ch -> ch.isDigit() } },
+        onValueChange = onInputChange,
         label = { Text("页面高度百分比") },
         suffix = { Text("%") },
         supportingText = {
@@ -111,10 +233,7 @@ private fun EditGridHeightDialog(
     },
     confirmButton = {
       TextButton(
-        onClick = {
-          gridHeightPercent.value = newValue!!
-          onDismissRequest()
-        },
+        onClick = onConfirm,
         enabled = isValid,
       ) {
         Text("确定")
@@ -129,117 +248,82 @@ private fun EditGridHeightDialog(
 }
 
 @Composable
-private fun WeekTitle(
-  viewModel: CoursesViewModel,
-  dateState: StateFlow<LocalDate>,
-  switchView: (CurrentCourseView) -> Unit,
-  editGridHeight: () -> Unit
+private fun GridHeightMiuixContent(
+  inputValue: String,
+  onInputChange: (String) -> Unit,
+  isValid: Boolean,
+  onConfirm: () -> Unit,
+  onDismissRequest: () -> Unit,
 ) {
-  val date by dateState.collectAsState()
-  val thisWeek = viewModel.thisWeek(date)
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
-  ) {
-    Text(
-      stringResource(MR.strings.current_week_overview, thisWeek),
-      style = MaterialTheme.typography.headlineMedium,
-      modifier = Modifier.weight(1f),
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-      autoSize = TextAutoSize.StepBased(
-        minFontSize = 14.sp,
-        maxFontSize = MaterialTheme.typography.headlineMedium.fontSize,
-      ),
-    )
-
-    IconButton(onClick = editGridHeight) {
-      Icon(
-        painter = painterResource(MR.images.ic_fluent_resize_table_24_regular),
-        contentDescription = "编辑格子高度",
+  WindowDialog(show = true, title = "编辑单元格高度", onDismissRequest = onDismissRequest) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      MiuixTextField(
+        value = inputValue,
+        onValueChange = onInputChange,
+        label = "页面高度百分比",
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        trailingIcon = { MiuixText("%") },
       )
-    }
-
-    IconButton(
-      onClick = { switchView(CurrentCourseView.EXAMS) }
-    ) {
-      Icon(
-        painter = painterResource(MR.images.ic_fluent_calligraphy_pen_24_regular),
-        contentDescription = "考试视图",
-      )
-    }
-
-    IconButton(
-      onClick = { switchView(CurrentCourseView.TODAY) }
-    ) {
-      Icon(
-        painter = painterResource(MR.images.ic_fluent_calendar_today_24_regular),
-        contentDescription = "日视图",
-      )
+      if (!isValid) {
+        MiuixText(
+          "请输入 $MIN_GRID_HEIGHT_PERCENT 至 $MAX_GRID_HEIGHT_PERCENT",
+          color = MiuixTheme.colorScheme.error,
+        )
+      }
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CourseActionButton("取消", onDismissRequest, Modifier.weight(1f))
+        CourseActionButton("确定", onConfirm, Modifier.weight(1f), enabled = isValid, primary = true)
+      }
     }
   }
 }
 
 @Composable
+private fun WeekTitle(
+  actions: WeeklyCoursesActions,
+  title: @Composable (Modifier) -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    title(Modifier.weight(1f))
+    CourseIconButton(MR.images.ic_fluent_resize_table_24_regular, "编辑格子高度", actions.onEditGridHeight)
+    CourseIconButton(MR.images.ic_fluent_calligraphy_pen_24_regular, "考试视图", {
+      actions.onSwitchView(CurrentCourseView.EXAMS)
+    })
+    CourseIconButton(MR.images.ic_fluent_calendar_today_24_regular, "日视图", {
+      actions.onSwitchView(CurrentCourseView.TODAY)
+    })
+  }
+}
+
+@Composable
 private fun WeekCoursesGridOuter(
-  viewModel: CoursesViewModel,
-  onImportCourses: () -> Unit,
-  onCreateCourse: (dayIndex: Int, week: Int) -> Unit,
-  dateState: StateFlow<LocalDate>,
-  isActive: Boolean,
+  state: WeeklyCoursesUiState,
+  actions: WeeklyCoursesActions,
+  scrollState: ScrollState,
   widthDp: Dp,
   gridHeight: Dp,
 ) {
-  val date by dateState.collectAsState()
-  val termStartDate = viewModel.termStartDate.collectAsState().value
-  val termEndDate = viewModel.termEndDate.collectAsState().value
-  val scrollState = rememberScrollState()
+  val termStartDate = state.termStart
+  val pagerState = state.pagerState
 
-  if (termStartDate == null || termEndDate == null) {
+  if (termStartDate == null || pagerState == null) {
     WeekCoursesGrid(
-      viewModel = viewModel,
-      onImportCourses = onImportCourses,
-      onCreateCourse = onCreateCourse,
-      scrollState = scrollState,
-      date = date,
-      widthDp = widthDp,
-      gridHeight = gridHeight,
+      state, actions, scrollState, state.date, state.weekNumber, widthDp, gridHeight,
       showImportGuide = true,
     )
     return
   }
 
-  val clampedDate = date.coerceIn(termStartDate, termEndDate)
-  if (clampedDate != date) {
-    WeekCoursesGrid(
-      viewModel = viewModel,
-      onImportCourses = onImportCourses,
-      onCreateCourse = onCreateCourse,
-      scrollState = scrollState,
-      date = date,
-      widthDp = widthDp,
-      gridHeight = gridHeight,
-      showImportGuide = true,
-    )
-    return
-  }
-
-  val selectedDayOffset = termStartDate.daysUntil(date) % 7
-  val pagerState = rememberCoursesPagerState(
-    viewModel = viewModel,
-    termStartDate = termStartDate,
-    daysPerPage = 7,
-    isActive = isActive,
-  )
-  val navigation by viewModel.pagerNavigation.collectAsState()
-
+  val selectedDayOffset = termStartDate.daysUntil(state.date) % 7
   HorizontalPager(
     state = pagerState,
-    modifier = Modifier
-      .width(widthDp)
-      .fillMaxHeight(),
-    userScrollEnabled = isActive && navigation.userScrollEnabled,
+    modifier = Modifier.width(widthDp).fillMaxHeight(),
+    userScrollEnabled = state.userScrollEnabled,
     pageSpacing = 4.dp,
     beyondViewportPageCount = 1,
     verticalAlignment = Alignment.Top,
@@ -249,15 +333,9 @@ private fun WeekCoursesGridOuter(
     ),
     key = { page -> termStartDate.plus(page, DateTimeUnit.WEEK).toEpochDays() },
   ) { page ->
+    val date = termStartDate.plus(page * 7 + selectedDayOffset, DateTimeUnit.DAY)
     WeekCoursesGrid(
-      viewModel = viewModel,
-      onImportCourses = onImportCourses,
-      onCreateCourse = onCreateCourse,
-      scrollState = scrollState,
-      date = termStartDate
-        .plus(page * 7 + selectedDayOffset, DateTimeUnit.DAY),
-      widthDp = widthDp,
-      gridHeight = gridHeight,
+      state, actions, scrollState, date, page + 1, widthDp, gridHeight,
       modifier = Modifier.fillMaxWidth(),
     )
   }
@@ -265,25 +343,22 @@ private fun WeekCoursesGridOuter(
 
 @Composable
 private fun WeekCoursesGrid(
-  viewModel: CoursesViewModel,
-  onImportCourses: () -> Unit,
-  onCreateCourse: (dayIndex: Int, week: Int) -> Unit,
+  state: WeeklyCoursesUiState,
+  actions: WeeklyCoursesActions,
   scrollState: ScrollState,
   date: LocalDate,
+  weekNumber: Int,
   widthDp: Dp,
   gridHeight: Dp,
   modifier: Modifier = Modifier,
   showImportGuide: Boolean = false,
 ) {
   // 本周课程表格
-  val today by viewModel.today.collectAsState()
-
-  val thisWeekDates = viewModel.thisWeekDates(date)
-  val coursesByDate by viewModel.coursesByDate.collectAsState()
+  val thisWeekDates = courseWeekDates(date)
   val thisWeekCourses = if (showImportGuide) {
     List(7) { emptyList<RenderedCourse>() }
   } else {
-    thisWeekDates.map { coursesByDate[it].orEmpty() }
+    thisWeekDates.map { state.coursesByDate[it].orEmpty() }
   }
   val isDark = isSystemInDarkTheme()
 
@@ -322,10 +397,10 @@ private fun WeekCoursesGrid(
 
     if (showImportGuide || thisWeekCourses.all { it.isEmpty() }) {
       // 无课程
-      if (today in thisWeekDates) {
-        NoCoursesSplash(date, stringResource(MR.strings.no_course_this_week), onImportCourses)
+      if (state.today in thisWeekDates) {
+        NoCoursesSplash(date, stringResource(MR.strings.no_course_this_week), actions.onImportCourses)
       } else {
-        NoCoursesSplash(date, stringResource(MR.strings.no_course_other_week), onImportCourses)
+        NoCoursesSplash(date, stringResource(MR.strings.no_course_other_week), actions.onImportCourses)
       }
       return
     }
@@ -339,14 +414,14 @@ private fun WeekCoursesGrid(
     ) {
       thisWeekCourses.forEachIndexed { index, _courses ->
         WeekCoursesColumn(
-          viewModel, _courses, gridHeight, isDark,
+          actions.onCourseClick, _courses, gridHeight, isDark,
           modifier = Modifier
             .weight(1f)
             .clickable(
               interactionSource = interactionSource,
               indication = null
             ) {
-              onCreateCourse(index, viewModel.thisWeek(date) /* 1-52 */)
+              actions.onCreateCourse(index, weekNumber /* 1-52 */)
             }
         )
       }
@@ -355,8 +430,8 @@ private fun WeekCoursesGrid(
 }
 
 @Composable
-fun WeekCoursesColumn(
-  viewModel: CoursesViewModel,
+private fun WeekCoursesColumn(
+  onCourseClick: (String) -> Unit,
   courses: List<RenderedCourse>,
   gridHeight: Dp,
   isDark: Boolean,
@@ -385,7 +460,7 @@ fun WeekCoursesColumn(
             2.dp * (group.endSection - group.startSection)
 
       if (group.laneCount == 1) {
-        CourseColumnItem(viewModel, group.items.first().course, gridHeight, isDark)
+        CourseColumnItem(onCourseClick, group.items.first().course, gridHeight, isDark)
       } else {
         Row(
           modifier = Modifier
@@ -412,7 +487,7 @@ fun WeekCoursesColumn(
                       )
                     )
                   }
-                  CourseColumnItem(viewModel, course, gridHeight, isDark)
+                  CourseColumnItem(onCourseClick, course, gridHeight, isDark)
                   laneLastEnd = course.endSection
                 }
             }
@@ -430,13 +505,15 @@ fun WeekCoursesColumn(
 }
 
 @Composable
-fun CourseColumnItem(
-  viewModel: CoursesViewModel,
+private fun CourseColumnItem(
+  onCourseClick: (String) -> Unit,
   course: RenderedCourse,
   gridHeight: Dp,
   isDark: Boolean,
 ) {
   // 课程单元格
+  val textStyle = if (LocalUiStyle.current == UiStyle.MIUIX) MiuixTheme.textStyles.footnote1
+  else MaterialTheme.typography.bodySmall
   Box(
     modifier = Modifier
       .height((gridHeight) * (course.endSection - course.startSection + 1) + (2.dp) * (course.endSection - course.startSection))
@@ -446,7 +523,7 @@ fun CourseColumnItem(
         shape = RoundedCornerShape(4.dp)
       )
       .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-      .clickable { viewModel.showCourseDetailDialog(course.key) },
+      .clickable { onCourseClick(course.key) },
     contentAlignment = Alignment.Center,
   ) {
     Column(
@@ -458,14 +535,14 @@ fun CourseColumnItem(
     ) {
       Text(
         text = course.name,
-        style = MaterialTheme.typography.bodySmall,
+        style = textStyle,
         fontWeight = FontWeight.Bold,
         color = Color(ColorUtils.toForegroundColor(course.color, isDark)),
       )
       Spacer(modifier = Modifier.height(4.dp))
       Text(
         text = course.location,
-        style = MaterialTheme.typography.bodySmall,
+        style = textStyle,
         color = Color(ColorUtils.toForegroundColor(course.color, isDark)),
       )
     }

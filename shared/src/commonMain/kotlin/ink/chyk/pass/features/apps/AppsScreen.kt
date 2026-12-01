@@ -1,26 +1,26 @@
 package ink.chyk.pass.features.apps
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.*
-import androidx.compose.ui.graphics.*
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.*
-import ink.chyk.pass.components.*
+import ink.chyk.pass.components.MiuixPageTopBar
 import ink.chyk.pass.resources.MR
+import ink.chyk.pass.ui.LocalUiStyle
+import ink.chyk.pass.ui.UiStyle
+import ink.chyk.pass.ui.platformScaffoldContentWindowInsets
 import com.tencent.tmm.kmmresource.compose.painterResource
 import com.tencent.tmm.kmmresource.compose.stringResource
-import com.tencent.tmm.kmmresource.resource.ImageResource
 import kotlinx.coroutines.*
 import kotlinx.serialization.*
-import sh.calvin.reorderable.*
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.PullToRefresh as MiuixPullToRefresh
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @ExperimentalSerializationApi
@@ -38,47 +38,71 @@ fun AppsScreen(
   var isRefreshing by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
 
+  val onRefresh: () -> Unit = {
+    isRefreshing = true
+    scope.launch {
+      val backgroundJobs = mutableListOf<Deferred<Any>>()
+      if (appCardsOrder.contains("campus_run" to true)) {
+        viewModel.campusRun.refreshCampusRun()
+      }
+      if (appCardsOrder.contains("ip_gateway" to true)) {
+        backgroundJobs.add(async { viewModel.ipgw.refreshIpGateway() })
+      }
+      if (appCardsOrder.contains("jwapp" to true)) {
+        viewModel.jwapp.refreshJwapp()
+      }
+      if (appCardsOrder.contains("ecard" to true)) {
+        viewModel.ecard.refresh()
+      }
+      isRefreshing = false
+      backgroundJobs.awaitAll()
+    }
+  }
+  val onSort = { showSortAppsDialog = true }
+  val listState = rememberLazyListState()
+  val visibleCards = appCardsOrder.filter { it.second }.map { it.first }
+  val appCard: @Composable (AppsComponents, String, Modifier) -> Unit = { components, id, modifier ->
+    AppCardImpl(components, id, viewModel, modifier, onOpenCampusRun, onOpenJwapp, onOpenECard)
+  }
+  when (LocalUiStyle.current) {
+    UiStyle.MATERIAL3 -> AppsMaterialContent(
+      visibleCards, listState, innerPadding, isRefreshing, onRefresh, onSort, onMoreApps, appCard,
+    )
+    UiStyle.MIUIX -> AppsMiuixContent(
+      visibleCards, listState, innerPadding, isRefreshing, onRefresh, onSort, onMoreApps, appCard,
+    )
+  }
+
+  if (showSortAppsDialog) {
+    SortAppsDialog(viewModel, onDismiss = { showSortAppsDialog = false })
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppsMaterialContent(
+  visibleCards: List<String>,
+  listState: LazyListState,
+  innerPadding: PaddingValues,
+  isRefreshing: Boolean,
+  onRefresh: () -> Unit,
+  onSort: () -> Unit,
+  onMoreApps: () -> Unit,
+  appCard: @Composable (AppsComponents, String, Modifier) -> Unit,
+) {
   PullToRefreshBox(
     isRefreshing = isRefreshing,
-    onRefresh = {
-      isRefreshing = true
-      scope.launch {
-        val backgroundJobs = mutableListOf<Deferred<Any>>()
-        if (appCardsOrder.contains("campus_run" to true)) {
-          viewModel.campusRun.refreshCampusRun()
-        }
-        if (appCardsOrder.contains("ip_gateway" to true)) {
-          backgroundJobs.add(async { viewModel.ipgw.refreshIpGateway() })
-        }
-        if (appCardsOrder.contains("jwapp" to true)) {
-          viewModel.jwapp.refreshJwapp()
-        }
-        if (appCardsOrder.contains("ecard" to true)) {
-          viewModel.ecard.refresh()
-        }
-        isRefreshing = false
-        backgroundJobs.awaitAll()
-      }
-    },
+    onRefresh = onRefresh,
     modifier = Modifier
       .fillMaxSize()
       .padding(innerPadding)
       .padding(start = 16.dp, top = 16.dp, end = 16.dp),
   ) {
-    LazyColumn(
-      modifier = Modifier.fillMaxHeight()
-    ) {
+    LazyColumn(state = listState, modifier = Modifier.fillMaxHeight()) {
       item("header") {
-        AppsHeader { showSortAppsDialog = true }
+        AppsMaterialHeader(onSort)
       }
-      appCardsOrder.forEach {
-        if (it.second) {
-          item(key = it.first) {
-            Spacer(modifier = Modifier.height(16.dp))
-            AppCardImpl(it.first, viewModel, Modifier.animateItem(), onOpenCampusRun, onOpenJwapp, onOpenECard)
-          }
-        }
-      }
+      appCardItems(visibleCards) { id, modifier -> appCard(AppsMaterialComponents, id, modifier) }
 
       item("footer") {
         Spacer(modifier = Modifier.height(4.dp))
@@ -91,15 +115,75 @@ fun AppsScreen(
       }
     }
   }
+}
 
-  if (showSortAppsDialog) {
-    SortAppsDialog(viewModel, onDismiss = { showSortAppsDialog = false })
+@Composable
+private fun AppsMiuixContent(
+  visibleCards: List<String>,
+  listState: LazyListState,
+  innerPadding: PaddingValues,
+  isRefreshing: Boolean,
+  onRefresh: () -> Unit,
+  onSort: () -> Unit,
+  onMoreApps: () -> Unit,
+  appCard: @Composable (AppsComponents, String, Modifier) -> Unit,
+) {
+  MiuixScaffold(
+    modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+    contentWindowInsets = platformScaffoldContentWindowInsets(),
+    topBar = {
+      MiuixPageTopBar(stringResource(MR.strings.apps_center)) {
+        MiuixIconButton(onClick = onSort) {
+          MiuixIcon(
+            painterResource(MR.images.ic_fluent_arrow_sort_24_regular),
+            stringResource(MR.strings.sort_apps),
+          )
+        }
+      }
+    },
+  ) { padding ->
+    MiuixPullToRefresh(
+      isRefreshing = isRefreshing,
+      onRefresh = onRefresh,
+      modifier = Modifier.fillMaxSize().padding(padding),
+      refreshTexts = emptyList(),
+    ) {
+      LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+      ) {
+        appCardItems(visibleCards, spaceBeforeFirst = false) { id, modifier ->
+          appCard(AppsMiuixComponents, id, modifier)
+        }
+        item("footer") {
+          if (visibleCards.isNotEmpty()) Spacer(Modifier.height(16.dp))
+          MiuixTextButton(
+            text = stringResource(MR.strings.more),
+            onClick = onMoreApps,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
+    }
+  }
+}
+
+internal fun LazyListScope.appCardItems(
+  ids: List<String>,
+  spaceBeforeFirst: Boolean = true,
+  appCard: @Composable (String, Modifier) -> Unit,
+) {
+  itemsIndexed(ids, key = { _, id -> id }) { index, id ->
+    if (index != 0 || spaceBeforeFirst) Spacer(Modifier.height(16.dp))
+    appCard(id, Modifier.animateItem())
   }
 }
 
 @ExperimentalSerializationApi
 @Composable
-fun AppCardImpl(
+internal fun AppCardImpl(
+  components: AppsComponents,
   key: String,
   viewModel: AppsViewModel,
   modifier: Modifier,
@@ -109,18 +193,18 @@ fun AppCardImpl(
 ) {
   Box(modifier) {
     when (key) {
-      "campus_run" -> CampusRunCard(viewModel.campusRun, onOpenCampusRun)
-      "jwapp" -> JwappCard(viewModel.jwapp, onOpenJwapp)
-      "ecard" -> ECardCard(viewModel.ecard, onOpenECard)
+      "campus_run" -> CampusRunCard(components, viewModel.campusRun, onOpenCampusRun)
+      "jwapp" -> JwappCard(components, viewModel.jwapp, onOpenJwapp)
+      "ecard" -> ECardCard(components, viewModel.ecard, onOpenECard)
       // "mail_box" -> MailBoxCard(viewModel)
-      "ip_gateway" -> IpGatewayCard(viewModel.ipgw)
+      "ip_gateway" -> IpGatewayCard(components, viewModel.ipgw)
     }
   }
 }
 
 
 @Composable
-fun AppsHeader(
+private fun AppsMaterialHeader(
   showSortAppsDialog: () -> Unit
 ) {
   // 顶部间距和标题
@@ -144,140 +228,4 @@ fun AppsHeader(
     }
   }
   Spacer(modifier = Modifier.height(16.dp))
-}
-
-
-@ExperimentalSerializationApi
-@Composable
-fun SortAppsDialog(
-  viewModel: AppsViewModel,
-  onDismiss: () -> Unit
-) {
-  // github.com/Calvin-LL/Reorderable
-
-  @Composable
-  fun appName(appId: String): String {
-    return when (appId) {
-      "campus_run" -> stringResource(MR.strings.campus_run)
-      "jwapp" -> stringResource(MR.strings.jwapp)
-      "ecard" -> stringResource(MR.strings.ecard)
-      "mail_box" -> stringResource(MR.strings.student_mailbox)
-      "ip_gateway" -> stringResource(MR.strings.ip_gateway)
-      else -> ""
-    }
-  }
-
-  @Composable
-  fun appIcon(appId: String): ImageResource {
-    return when (appId) {
-      "campus_run" -> MR.images.ic_fluent_run_48_regular
-      "jwapp" -> MR.images.ic_fluent_hat_graduation_48_regular
-      "ecard" -> MR.images.ic_fluent_wallet_credit_card_24_regular
-      "mail_box" -> MR.images.ic_fluent_mail_48_regular
-      "ip_gateway" -> MR.images.ic_fluent_desktop_signal_24_regular
-      else -> MR.images.ic_fluent_arrow_sort_24_regular
-    }
-  }
-
-  var list by remember { mutableStateOf(viewModel.getAppCardsOrder()) }
-  val lazyListState = rememberLazyListState()
-  val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
-    list = list.toMutableList().apply {
-      add(to.index, removeAt(from.index))
-    }
-    viewModel.setAppCardsOrder(list)
-  }
-
-  Dialog(onDismissRequest = onDismiss) {
-    Card(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(16.dp),
-      shape = RoundedCornerShape(16.dp),
-    ) {
-      Column(
-        modifier = Modifier
-          .padding(16.dp)
-          .clip(RoundedCornerShape(8.dp))
-      ) {
-        DialogTitle(
-          MR.images.ic_fluent_arrow_sort_24_regular,
-          stringResource(MR.strings.sort_apps)
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-
-        LazyColumn(
-          state = lazyListState,
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          items(list, key = { it.first }) {
-            ReorderableItem(reorderableLazyListState, key = it.first) { isDragging ->
-              val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
-              Surface(
-                shadowElevation = elevation,
-                modifier = Modifier.fillMaxWidth(),
-                color = Color.Transparent,
-                shape = RoundedCornerShape(8.dp),
-              ) {
-                Row(
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(8.dp),
-                  modifier = Modifier
-                    .draggableHandle()
-                  // .padding(8.dp)
-                ) {
-                  val id = it.first
-                  val enabled = it.second
-                  Checkbox(
-                    checked = enabled,
-                    onCheckedChange = { newEnabled ->
-                      list = list.toMutableList().apply {
-                        val index = indexOfFirst { it.first == id }
-                        if (index != -1) {
-                          this[index] = id to newEnabled
-                        }
-                      }
-                      viewModel.setAppCardsOrder(list)
-                    }
-                  )
-                  Icon(
-                    painter = painterResource(appIcon(it.first)),
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                  )
-                  Text(appName(it.first))
-                }
-              }
-            }
-          }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // 提示文字
-
-        Column(
-          horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-          Text(
-            text = stringResource(MR.strings.reorder_details_1),
-            style = MaterialTheme.typography.bodyMedium
-          )
-          Text(
-            text = stringResource(MR.strings.reorder_details_2),
-            style = MaterialTheme.typography.bodyMedium
-          )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        TextButton(
-          onClick = onDismiss,
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Text(stringResource(MR.strings.done))
-        }
-      }
-    }
-  }
 }

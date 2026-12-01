@@ -16,6 +16,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
@@ -29,6 +30,10 @@ import ink.chyk.pass.resources.*
 import ink.chyk.pass.ui.*
 import ink.chyk.pass.utils.*
 import kotlinx.coroutines.flow.*
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 import kotlinx.datetime.*
 import kotlin.math.*
 
@@ -43,43 +48,55 @@ fun DailyCoursesView(
 ) {
   var showWeekJumpDialog by remember { mutableStateOf(false) }
   val navigation by viewModel.pagerNavigation.collectAsState()
-  val userDateChangeEnabled = navigation.dateChangeEnabled
   val selectedCourse by viewModel.selectedCourse.collectAsState()
+  val date by dateState.collectAsState()
+  val today by viewModel.today.collectAsState()
+  val termStart = viewModel.termStartDate.collectAsState().value
+  val termEnd = viewModel.termEndDate.collectAsState().value
+  val coursesByDate by viewModel.coursesByDate.collectAsState()
+  val quote = Hitokoto.getQuote()
 
-  Column(
-    modifier = Modifier.fillMaxSize()
-  ) {
-    Column(
-      modifier = Modifier.weight(1f)
-    ) {
-      // 日期和每日一言
-      TodayTitle(viewModel, dateState, switchView)
-      Spacer(modifier = Modifier.height(16.dp))
+  val pagerState = if (termStart != null && termEnd != null && date in termStart..termEnd) {
+    rememberCoursesPagerState(viewModel, termStart, daysPerPage = 1, isActive = isActive)
+  } else {
+    null
+  }
+  val state = DailyCoursesUiState(
+    date = date,
+    today = today,
+    termStart = termStart,
+    coursesByDate = coursesByDate,
+    weekDates = viewModel.thisWeekDates(date),
+    weekNumber = if (termStart != null) viewModel.thisWeek(date) else 1,
+    previousWeek = viewModel.previousWeekOrNull(date),
+    nextWeek = viewModel.nextWeekOrNull(date),
+    pagerState = pagerState,
+    userScrollEnabled = isActive && navigation.userScrollEnabled,
+    userDateChangeEnabled = isActive && navigation.dateChangeEnabled,
+    quote = quote,
+  )
+  val actions = DailyCoursesActions(
+    onSwitchView = switchView,
+    onImportCourses = onImportCourses,
+    onCourseClick = viewModel::showCourseDetailDialog,
+    onSelectDate = viewModel::navigateTo,
+    onBackToday = viewModel::backToday,
+    onShowJumpDialog = { showWeekJumpDialog = true },
+  )
 
-      // 课程卡片封装组件
-      CoursesCardOuter(
-        viewModel = viewModel,
-        onImportCourses = onImportCourses,
-        dateState = dateState,
-        isActive = isActive,
-      )
-    }
-    // 底部选择器
-    Spacer(modifier = Modifier.height(12.dp))
-    DaySelector(
-      viewModel = viewModel,
-      showJumpDialog = { showWeekJumpDialog = true },
-      dateState = dateState,
-      userDateChangeEnabled = isActive && userDateChangeEnabled,
-    )
+  when (LocalUiStyle.current) {
+    UiStyle.MATERIAL3 -> DailyCoursesMaterialContent(state, actions)
+    UiStyle.MIUIX -> DailyCoursesMiuixContent(state, actions)
   }
 
   // 日期跳转对话框
   if (showWeekJumpDialog) {
     WeekJumpDialog(
-      viewModel = viewModel,
       onDismissRequest = { showWeekJumpDialog = false },
-      userDateChangeEnabled = isActive && userDateChangeEnabled,
+      userDateChangeEnabled = state.userDateChangeEnabled,
+      isDateInTerm = viewModel::isDateInTerm,
+      onSelectDate = viewModel::navigateTo,
+      onBackToday = viewModel::backToday,
     )
   }
 
@@ -93,54 +110,103 @@ fun DailyCoursesView(
   }
 }
 
+internal data class DailyCoursesUiState(
+  val date: LocalDate,
+  val today: LocalDate,
+  val termStart: LocalDate?,
+  val coursesByDate: Map<LocalDate, List<RenderedCourse>>,
+  val weekDates: List<LocalDate>,
+  val weekNumber: Int,
+  val previousWeek: LocalDate?,
+  val nextWeek: LocalDate?,
+  val pagerState: PagerState?,
+  val userScrollEnabled: Boolean,
+  val userDateChangeEnabled: Boolean,
+  val quote: Pair<String, String>?,
+)
+
+internal data class DailyCoursesActions(
+  val onSwitchView: (CurrentCourseView) -> Unit,
+  val onImportCourses: () -> Unit,
+  val onCourseClick: (String) -> Unit,
+  val onSelectDate: (LocalDate) -> Unit,
+  val onBackToday: () -> Unit,
+  val onShowJumpDialog: () -> Unit,
+)
+
 @Composable
-fun CoursesCardOuter(
-  viewModel: CoursesViewModel,
-  onImportCourses: () -> Unit,
-  dateState: StateFlow<LocalDate>,
-  isActive: Boolean,
+private fun DailyCoursesMaterialContent(state: DailyCoursesUiState, actions: DailyCoursesActions) {
+  DailyCoursesContent(
+    state,
+    actions,
+    title = { TodayTitle(state.date, actions.onSwitchView, MaterialTheme.typography.headlineMedium) },
+    daySelector = { MaterialDaySelector(state, actions) },
+  )
+}
+
+@Composable
+private fun DailyCoursesMiuixContent(state: DailyCoursesUiState, actions: DailyCoursesActions) {
+  DailyCoursesContent(
+    state,
+    actions,
+    title = { TodayTitle(state.date, actions.onSwitchView, MiuixTheme.textStyles.title2) },
+    daySelector = { MiuixCourseDateStrip(state, actions) },
+  )
+}
+
+@Composable
+private fun DailyCoursesContent(
+  state: DailyCoursesUiState,
+  actions: DailyCoursesActions,
+  title: @Composable () -> Unit,
+  daySelector: @Composable () -> Unit,
 ) {
-  val date by dateState.collectAsState()
-  val termStartDate = viewModel.termStartDate.collectAsState().value
-  val termEndDate = viewModel.termEndDate.collectAsState().value
+  Column(
+    modifier = Modifier.fillMaxSize()
+  ) {
+    Column(
+      modifier = Modifier.weight(1f)
+    ) {
+      // 日期和每日一言
+      title()
+      Spacer(modifier = Modifier.height(8.dp))
+      state.quote?.let { FoldInTextAnimation(it) }
+      Spacer(modifier = Modifier.height(16.dp))
 
-  if (termStartDate == null || termEndDate == null) {
-    // 无法获取学期开始日，即用户未导入课表
-    CoursesCard(
-      viewModel = viewModel,
-      onImportCourses = onImportCourses,
-      date = date,
-      modifier = Modifier.fillMaxSize(),
-      showImportGuide = true,
-    )
-    return
+      // 课程卡片封装组件
+      CoursesCardOuter(state, actions)
+    }
+    // 底部选择器
+    Spacer(modifier = Modifier.height(12.dp))
+    daySelector()
   }
+}
 
-  val clampedDate = date.coerceIn(termStartDate, termEndDate)
-  if (clampedDate != date) {
+@Composable
+private fun CoursesCardOuter(
+  state: DailyCoursesUiState,
+  actions: DailyCoursesActions,
+) {
+  val pagerState = state.pagerState
+  val termStartDate = state.termStart
+  if (pagerState == null || termStartDate == null) {
+    // 无法获取学期开始日，即用户未导入课表
     // 用户日期超出第21周，跳导入
     CoursesCard(
-      viewModel = viewModel,
-      onImportCourses = onImportCourses,
-      date = date,
+      onImportCourses = actions.onImportCourses,
+      onCourseClick = actions.onCourseClick,
+      date = state.date,
+      today = state.today,
+      courses = emptyList(),
       modifier = Modifier.fillMaxSize(),
-      showImportGuide = true,
     )
     return
   }
-
-  val pagerState = rememberCoursesPagerState(
-    viewModel = viewModel,
-    termStartDate = termStartDate,
-    daysPerPage = 1,
-    isActive = isActive,
-  )
-  val navigation by viewModel.pagerNavigation.collectAsState()
 
   HorizontalPager(
     state = pagerState,
     modifier = Modifier.fillMaxSize(),
-    userScrollEnabled = isActive && navigation.userScrollEnabled,
+    userScrollEnabled = state.userScrollEnabled,
     pageSpacing = 4.dp,
     beyondViewportPageCount = 1,
     verticalAlignment = Alignment.Top,
@@ -150,36 +216,36 @@ fun CoursesCardOuter(
     ),
     key = { page -> termStartDate.plus(page, DateTimeUnit.DAY).toEpochDays() },
   ) { page ->
+    val pageDate = termStartDate.plus(page, DateTimeUnit.DAY)
     CoursesCard(
-      viewModel = viewModel,
-      onImportCourses = onImportCourses,
-      date = termStartDate.plus(page, DateTimeUnit.DAY),
+      onImportCourses = actions.onImportCourses,
+      onCourseClick = actions.onCourseClick,
+      date = pageDate,
+      today = state.today,
+      courses = state.coursesByDate[pageDate].orEmpty(),
       modifier = Modifier.fillMaxWidth(),
     )
   }
 }
 
 @Composable
-fun TodayTitle(
-  viewModel: CoursesViewModel,
-  dateState: StateFlow<LocalDate>,
-  switchView: (CurrentCourseView) -> Unit
+private fun TodayTitle(
+  date: LocalDate,
+  switchView: (CurrentCourseView) -> Unit,
+  titleStyle: TextStyle,
 ) {
-  val date by dateState.collectAsState()
-  val quote = Hitokoto.getQuote()
-  val titleStyle = MaterialTheme.typography.headlineMedium
   val textMeasurer = rememberTextMeasurer()
   val fullTitle = stringResource(
     MR.strings.date,
     date.month.number,
     date.day,
-    viewModel.getWeekday(date),
+    DateTimeUtils.displayName(date.dayOfWeek, short = false),
   )
   val shortTitle = stringResource(
     MR.strings.date,
     date.month.number,
     date.day,
-    viewModel.getWeekday(date, true)
+    DateTimeUtils.displayName(date.dayOfWeek, short = true),
   )
 
   Row(
@@ -194,54 +260,39 @@ fun TodayTitle(
         softWrap = false,
         maxLines = 1,
       ).size.width
-      Text(
-        text = if (fullTitleWidth <= constraints.maxWidth) fullTitle else shortTitle,
-        style = titleStyle,
-        maxLines = 1,
-        softWrap = false,
-        overflow = TextOverflow.Ellipsis,
-        autoSize = TextAutoSize.StepBased(
-          minFontSize = 14.sp,
-          maxFontSize = titleStyle.fontSize,
-        ),
-      )
+      val displayedTitle = if (fullTitleWidth <= constraints.maxWidth) fullTitle else shortTitle
+      val autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = titleStyle.fontSize)
+      when (LocalUiStyle.current) {
+        UiStyle.MATERIAL3 -> Text(
+          displayedTitle, style = titleStyle, maxLines = 1, softWrap = false,
+          overflow = TextOverflow.Ellipsis, autoSize = autoSize,
+        )
+        UiStyle.MIUIX -> MiuixText(
+          displayedTitle, style = titleStyle, maxLines = 1, softWrap = false,
+          overflow = TextOverflow.Ellipsis, autoSize = autoSize,
+        )
+      }
     }
-    IconButton(
-      onClick = { switchView(CurrentCourseView.EXAMS) }
-    ) {
-      Icon(
-        painter = painterResource(MR.images.ic_fluent_calligraphy_pen_24_regular),
-        contentDescription = "考试视图",
-      )
-    }
-    IconButton(
-      onClick = { switchView(CurrentCourseView.WEEK) }
-    ) {
-      Icon(
-        painter = painterResource(MR.images.ic_fluent_calendar_month_24_regular),
-        contentDescription = "周视图",
-      )
-    }
+    CourseIconButton(MR.images.ic_fluent_calligraphy_pen_24_regular, "考试视图", {
+      switchView(CurrentCourseView.EXAMS)
+    })
+    CourseIconButton(MR.images.ic_fluent_calendar_month_24_regular, "周视图", {
+      switchView(CurrentCourseView.WEEK)
+    })
   }
-
-  Spacer(modifier = Modifier.height(8.dp))
-  quote?.let { FoldInTextAnimation(it) }
 }
 
 @Composable
-fun CoursesCard(
-  viewModel: CoursesViewModel,
+private fun CoursesCard(
   onImportCourses: () -> Unit,
+  onCourseClick: (String) -> Unit,
   date: LocalDate,
+  today: LocalDate,
+  courses: List<RenderedCourse>,
   modifier: Modifier = Modifier,
-  showImportGuide: Boolean = false,
 ) {
   // 课表卡片
-  val today by viewModel.today.collectAsState()
-  val coursesByDate by viewModel.coursesByDate.collectAsState()
-  val todayCourses = if (showImportGuide) emptyList() else coursesByDate[date].orEmpty()
-
-  BackgroundCard(
+  CoursePanel(
     modifier = modifier
       .fillMaxWidth()
       .padding(0.dp),
@@ -251,7 +302,7 @@ fun CoursesCard(
         .padding(16.dp)
         .fillMaxWidth()
     ) {
-      if (todayCourses.isEmpty()) {
+      if (courses.isEmpty()) {
         if (date == today) {
           // 今天没有课
           NoCoursesSplash(date, stringResource(MR.strings.no_course_today), onImportCourses)
@@ -259,12 +310,11 @@ fun CoursesCard(
           NoCoursesSplash(date, stringResource(MR.strings.no_course_other_day), onImportCourses)
         }
       } else {
-        TodayCoursesList(viewModel, todayCourses)
+        TodayCoursesList(onCourseClick, courses)
       }
     }
   }
 }
-
 
 @Composable
 fun FoldInTextAnimation(quote: Pair<String, String>) {
@@ -283,7 +333,7 @@ fun FoldInTextAnimation(quote: Pair<String, String>) {
       enter = fadeIn() + expandHorizontally(expandFrom = Alignment.Start), // 从左往右展开
       exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start) // 从右往左折叠
     ) {
-      Text(
+      CourseItemText(
         text = quote.first,
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.animateContentSize() // 内容大小变化的动画
@@ -295,7 +345,7 @@ fun FoldInTextAnimation(quote: Pair<String, String>) {
       enter = fadeIn() + expandHorizontally(expandFrom = Alignment.Start),
       exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start)
     ) {
-      Text(
+      CourseItemText(
         text = "—— ${quote.second}",
         style = MaterialTheme.typography.bodyMedium,
         color = Color.Gray,
@@ -306,8 +356,8 @@ fun FoldInTextAnimation(quote: Pair<String, String>) {
 }
 
 @Composable
-fun TodayCoursesList(
-  viewModel: CoursesViewModel,
+private fun TodayCoursesList(
+  onCourseClick: (String) -> Unit,
   todayCourses: List<RenderedCourse>,
   dark: Boolean = isSystemInDarkTheme()
 ) {
@@ -341,7 +391,7 @@ fun TodayCoursesList(
           it,
           modifier = Modifier
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-            .clickable { viewModel.showCourseDetailDialog(it.key) },
+            .clickable { onCourseClick(it.key) },
           isOverlapped
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -358,7 +408,8 @@ fun CourseItem(
   modifier: Modifier = Modifier,
   isOverlapped: Boolean = false,
 ) {
-  val isDark = isSystemInDarkTheme()
+  val isMiuix = LocalUiStyle.current == UiStyle.MIUIX
+  val colorBarHeight = 40.dp
 
   Box(
     modifier = modifier
@@ -374,15 +425,19 @@ fun CourseItem(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.weight(1f)
       ) {
-        // 课程开始和结束时间
-        Column(modifier = Modifier.width(IntrinsicSize.Min)) {
-          Text(
+        // 课程开始和结束时间。miuix 的行高更紧，时间列至少和色条一样高，以保留两端的对齐。
+        Column(
+          modifier = Modifier.width(IntrinsicSize.Min)
+            .then(if (isMiuix) Modifier.heightIn(min = colorBarHeight) else Modifier),
+          verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+          CourseItemText(
             it.start,
             fontFamily = fontFamilyResource(MR.fonts.roboto_numeric.roboto_numeric),
             fontWeight = FontWeight.Medium,
             color = if (isOverlapped) Color.Red else Color.Unspecified
           )
-          Text(
+          CourseItemText(
             it.end,
             fontFamily = fontFamilyResource(MR.fonts.roboto_numeric.roboto_numeric),
             fontWeight = FontWeight.Medium,
@@ -394,7 +449,7 @@ fun CourseItem(
         Surface(
           modifier = Modifier
             .width(4.dp)
-            .height(40.dp)
+            .height(colorBarHeight)
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
           // color = Color(HashColorHelper.calcColor(it.name))
           color = Color(ColorUtils.toBlockColor(it.color))
@@ -403,7 +458,7 @@ fun CourseItem(
         // 使用剩余权重，截断多余文本，显示省略号
         Column(modifier = Modifier.weight(1f)) {
           // 课程名称
-          Text(
+          CourseItemText(
             (if (isOverlapped) stringResource(MR.strings.course_overlapped) + " " else "") + it.name,
             style = TextStyle(
               fontWeight = if (isOverlapped) FontWeight.ExtraBold else FontWeight.Bold,
@@ -413,7 +468,7 @@ fun CourseItem(
             overflow = TextOverflow.Ellipsis
           )
           // 课程地点，教师
-          Text(
+          CourseItemText(
             buildItemRowAnnotated(it.location, it.teacher, it.campus),
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
@@ -422,29 +477,25 @@ fun CourseItem(
         }
       }
       Spacer(modifier = Modifier.width(8.dp))
-      Icon(
-        painter = painterResource(it.genre.iconResource),
-        contentDescription = "Course Genre Icon",
-      )
+      val icon = painterResource(it.genre.iconResource)
+      if (isMiuix) {
+        MiuixIcon(icon, "Course Genre Icon")
+      } else {
+        Icon(icon, "Course Genre Icon")
+      }
     }
   }
 }
 
 @Composable
-fun DaySelector(
-  viewModel: CoursesViewModel,
-  showJumpDialog: () -> Unit,
-  dateState: StateFlow<LocalDate>,
-  userDateChangeEnabled: Boolean,
+private fun MaterialDaySelector(
+  state: DailyCoursesUiState,
+  actions: DailyCoursesActions,
   dark: Boolean = isSystemInDarkTheme(),
 ) {
   val isWideWidth = currentWindowAdaptiveInfo().windowSizeClass.isWideWidth
-  val date by dateState.collectAsState()
-  val coursesByDate by viewModel.coursesByDate.collectAsState()
-  val thisWeekDates = viewModel.thisWeekDates(date)
-  val selectedIndex = thisWeekDates.indexOf(date)
-  val previousWeek = viewModel.previousWeekOrNull(date)
-  val nextWeek = viewModel.nextWeekOrNull(date)
+  val selectedIndex = state.weekDates.indexOf(state.date)
+  val highlightColor = if (dark) Color.DarkGray else Color.LightGray
 
   val density = LocalDensity.current
   val interactionSource = remember { MutableInteractionSource() }
@@ -476,15 +527,15 @@ fun DaySelector(
           .offset { IntOffset(highlightOffset.roundToInt(), 0) }
           .padding(2.dp)
           .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-          .background(if (dark) Color.DarkGray else Color.LightGray)
+          .background(highlightColor)
       )
 
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
       ) {
-        thisWeekDates.forEach { thatDate ->
-          val courseCount = coursesByDate[thatDate].orEmpty().size
+        state.weekDates.forEach { thatDate ->
+          val courseCount = state.coursesByDate[thatDate].orEmpty().size
 
           Box(
             modifier = Modifier
@@ -494,20 +545,20 @@ fun DaySelector(
               .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                enabled = userDateChangeEnabled,
+                enabled = state.userDateChangeEnabled,
               ) {
-                viewModel.navigateTo(thatDate)
+                actions.onSelectDate(thatDate)
               },
             contentAlignment = Alignment.Center
           ) {
             Column(
               horizontalAlignment = Alignment.CenterHorizontally
             ) {
-              Text(
+              CourseItemText(
                 thatDate.day.toString(),
                 style = MaterialTheme.typography.bodyMedium,
               )
-              Text(
+              CourseItemText(
                 "${
                   DateTimeUtils.displayName(thatDate.dayOfWeek, short = true)
                 } $courseCount",
@@ -518,82 +569,96 @@ fun DaySelector(
         }
       }
     }
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically
-    ) {
-      PrevNextButton(
-        icon = MR.images.ic_fluent_chevron_left_20_filled,
-        enabled = userDateChangeEnabled && previousWeek != null,
-        onClick = { previousWeek?.let(viewModel::navigateTo) }
-      )
-      val thisWeekNum = viewModel.thisWeek(date)
-      Text(
-        stringResource(
-          if (viewModel.isToday(date)) MR.strings.current_week
-          else MR.strings.current_week_navigated,
-          thisWeekNum,
-        ),
-
-        modifier = Modifier.clickable(enabled = userDateChangeEnabled) {
-          showJumpDialog()
-        }
-      )
-
-      if (!viewModel.isToday(date)) {
-        Text(
-          modifier = Modifier.clickable(enabled = userDateChangeEnabled) {
-            viewModel.backToday()
-          },
-          text = stringResource(MR.strings.week_jump_today),
-          color = MaterialTheme.colorScheme.secondary,
-          fontWeight = FontWeight.Bold
-        )
-      }
-
-      PrevNextButton(
-        icon = MR.images.ic_fluent_chevron_right_20_filled,
-        enabled = userDateChangeEnabled && nextWeek != null,
-        onClick = { nextWeek?.let(viewModel::navigateTo) }
-      )
-    }
+    CourseWeekNavigation(state, actions)
   }
 }
 
 @Composable
-fun PrevNextButton(
-  icon: ImageResource,
-  enabled: Boolean,
-  onClick: () -> Unit
-) {
-  IconButton(
-    enabled = enabled,
-    colors = IconButtonDefaults.iconButtonColors(
-      disabledContentColor = LocalContentColor.current,
-    ),
-    onClick = onClick
+internal fun CourseWeekNavigation(state: DailyCoursesUiState, actions: DailyCoursesActions) {
+  val isToday = state.date == state.today
+  val primary = when (LocalUiStyle.current) {
+    UiStyle.MATERIAL3 -> MaterialTheme.colorScheme.secondary
+    UiStyle.MIUIX -> MiuixTheme.colorScheme.primary
+  }
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(
-      painter = painterResource(icon),
-      contentDescription = "Prev/Next Button",
+    PrevNextButton(
+      icon = MR.images.ic_fluent_chevron_left_20_filled,
+      enabled = state.userDateChangeEnabled && state.previousWeek != null,
+      onClick = { state.previousWeek?.let(actions.onSelectDate) }
+    )
+    WeekNavigationAction(
+      enabled = state.userDateChangeEnabled,
+      onClick = actions.onShowJumpDialog,
+    ) {
+      CourseItemText(
+        stringResource(
+          if (isToday) MR.strings.current_week else MR.strings.current_week_navigated,
+          state.weekNumber,
+        ),
+      )
+    }
+
+    if (!isToday) {
+      WeekNavigationAction(
+        enabled = state.userDateChangeEnabled,
+        onClick = actions.onBackToday,
+      ) {
+        CourseItemText(
+          text = stringResource(MR.strings.week_jump_today),
+          color = primary,
+          fontWeight = FontWeight.Bold,
+        )
+      }
+    }
+
+    PrevNextButton(
+      icon = MR.images.ic_fluent_chevron_right_20_filled,
+      enabled = state.userDateChangeEnabled && state.nextWeek != null,
+      onClick = { state.nextWeek?.let(actions.onSelectDate) }
     )
   }
+}
+
+@Composable
+private fun WeekNavigationAction(
+  enabled: Boolean,
+  onClick: () -> Unit,
+  content: @Composable () -> Unit,
+) {
+  Box(
+    modifier = Modifier.heightIn(min = 36.dp)
+      .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+      .padding(horizontal = 16.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    content()
+  }
+}
+
+@Composable
+private fun PrevNextButton(icon: ImageResource, enabled: Boolean, onClick: () -> Unit) {
+  CourseIconButton(icon, "Prev/Next Button", onClick, enabled = enabled, keepDisabledTint = true)
 }
 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WeekJumpDialog(
-  viewModel: CoursesViewModel,
+private fun WeekJumpDialog(
   onDismissRequest: () -> Unit,
   userDateChangeEnabled: Boolean,
+  isDateInTerm: (LocalDate) -> Boolean,
+  onSelectDate: (LocalDate) -> Unit,
+  onBackToday: () -> Unit,
 ) {
   val datePickerState = rememberDatePickerState(
     selectableDates = object : SelectableDates {
       override fun isSelectableDate(utcTimeMillis: Long): Boolean {
         val selectedDate = DateTimeUtils.localDateFromUtcMilliseconds(utcTimeMillis)
-        return viewModel.isDateInTerm(selectedDate)
+        return isDateInTerm(selectedDate)
       }
     }
   )
@@ -601,7 +666,31 @@ fun WeekJumpDialog(
     DateTimeUtils.localDateFromUtcMilliseconds(it)
   }
 
+  val onConfirm = {
+    if (selectedDate != null && isDateInTerm(selectedDate)) onSelectDate(selectedDate)
+    onDismissRequest()
+  }
+
   // 切换至第几周的对话框
+  when (LocalUiStyle.current) {
+    UiStyle.MATERIAL3 -> WeekJumpMaterialContent(
+      datePickerState, onDismissRequest, userDateChangeEnabled, onBackToday, onConfirm,
+    )
+    UiStyle.MIUIX -> WeekJumpMiuixContent(
+      datePickerState, onDismissRequest, userDateChangeEnabled, onBackToday, onConfirm,
+    )
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WeekJumpMaterialContent(
+  datePickerState: DatePickerState,
+  onDismissRequest: () -> Unit,
+  userDateChangeEnabled: Boolean,
+  onBackToday: () -> Unit,
+  onConfirm: () -> Unit,
+) {
   Dialog(
     properties = DialogProperties(usePlatformDefaultWidth = false),
     onDismissRequest = onDismissRequest
@@ -641,7 +730,7 @@ fun WeekJumpDialog(
           TextButton(
             enabled = userDateChangeEnabled,
             onClick = {
-              viewModel.backToday()
+              onBackToday()
               onDismissRequest()
             }
           ) {
@@ -658,18 +747,64 @@ fun WeekJumpDialog(
           Spacer(modifier = Modifier.width(8.dp))
           TextButton(
             enabled = userDateChangeEnabled,
-            onClick = {
-              if (selectedDate != null && viewModel.isDateInTerm(selectedDate)) {
-                viewModel.navigateTo(selectedDate)
-                onDismissRequest()
-              } else {
-                onDismissRequest()
-              }
-            }
+            onClick = onConfirm,
           ) {
             Text(stringResource(MR.strings.confirm))
           }
         }
+      }
+    }
+  }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WeekJumpMiuixContent(
+  datePickerState: DatePickerState,
+  onDismissRequest: () -> Unit,
+  userDateChangeEnabled: Boolean,
+  onBackToday: () -> Unit,
+  onConfirm: () -> Unit,
+) {
+  WindowDialog(
+    show = true,
+    title = stringResource(MR.strings.week_jump),
+    onDismissRequest = onDismissRequest,
+    maxWidth = 460.dp,
+    insideMargin = DpSize(12.dp, 16.dp),
+  ) {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+      // miuix 没有日历选择器，沿用现有的学期日期限制与日历交互。
+      DatePicker(
+        state = datePickerState,
+        showModeToggle = false,
+        modifier = Modifier.fillMaxWidth(),
+        colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
+      )
+      CourseActionButton(
+        text = stringResource(MR.strings.week_jump_today),
+        onClick = {
+          onBackToday()
+          onDismissRequest()
+        },
+        modifier = Modifier.fillMaxWidth(),
+        enabled = userDateChangeEnabled,
+      )
+      Spacer(Modifier.height(8.dp))
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CourseActionButton(
+          text = stringResource(MR.strings.cancel),
+          onClick = onDismissRequest,
+          modifier = Modifier.weight(1f),
+        )
+        CourseActionButton(
+          text = stringResource(MR.strings.confirm),
+          onClick = onConfirm,
+          modifier = Modifier.weight(1f),
+          enabled = userDateChangeEnabled,
+          primary = true,
+        )
       }
     }
   }

@@ -13,5 +13,5 @@ internal data class SettingsLink(
 @Composable
 internal expect fun platformSettingsLinks(onOpenWebPage: (String) -> Unit): List<SettingsLink>
 
-@Composable
-expect fun PlatformDynamicColorSetting(): Boolean
+// null 表示当前平台没有系统取色入口；Android 旧版本仍显示禁用的设置项。
+internal expect fun platformDynamicColorAvailable(): Boolean?

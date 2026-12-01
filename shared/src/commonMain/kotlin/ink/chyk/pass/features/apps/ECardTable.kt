@@ -1,9 +1,6 @@
 package ink.chyk.pass.features.apps
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,8 +22,9 @@ internal fun ECardTableContainer(
 }
 
 @Composable
-internal fun ECardTableHeader() {
+internal fun ECardTableHeader(components: AppsComponents) {
   ECardTableRow(
+    components = components,
     merchant = stringResource(MR.strings.ecard_records_machine),
     time = stringResource(MR.strings.ecard_records_time),
     amount = stringResource(MR.strings.ecard_records_amount),
@@ -35,8 +33,9 @@ internal fun ECardTableHeader() {
 }
 
 @Composable
-internal fun ECardTableRecord(record: ECardBankRecord) {
+internal fun ECardTableRecord(components: AppsComponents, record: ECardBankRecord) {
   ECardTableRow(
+    components = components,
     merchant = record.machine.ifBlank { "—" },
     time = "${record.time.date.toString().replace('-', '/')}\n${record.time.time.format(DateTimeUtils.timeMinutesFormat)}",
     amount = if ("圈存划账成功" in record.description) "+${record.amount}" else record.amount,
@@ -46,50 +45,54 @@ internal fun ECardTableRecord(record: ECardBankRecord) {
 
 @Composable
 private fun ECardTableRow(
+  components: AppsComponents,
   merchant: String,
   time: String,
   amount: String,
   description: String = "",
   isHeader: Boolean = false,
 ) {
-  val color = if (isHeader) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+  val color = components.detailsColor(secondary = isHeader)
+  val secondaryColor = components.detailsColor(secondary = true)
   val fontWeight = if (isHeader) FontWeight.Medium else FontWeight.Normal
+  val bodyStyle = components.tableTextStyle()
+  val detailStyle = components.tableTextStyle(secondary = true)
   Row(
     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text(
+      components.DetailsText(
         merchant,
-        style = MaterialTheme.typography.bodyMedium,
+        style = bodyStyle,
         fontWeight = fontWeight,
         color = color,
       )
       if (description.isNotBlank()) {
-        Text(
+        components.DetailsText(
           description,
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          style = detailStyle,
+          color = secondaryColor,
         )
       }
     }
-    Text(
+    components.DetailsText(
       time,
       modifier = Modifier.width(88.dp),
-      style = MaterialTheme.typography.bodySmall,
+      style = detailStyle,
       textAlign = TextAlign.Center,
       fontWeight = fontWeight,
-      color = if (isHeader) color else MaterialTheme.colorScheme.onSurfaceVariant,
+      color = secondaryColor,
     )
-    Text(
+    components.DetailsText(
       amount,
       modifier = Modifier.width(76.dp),
-      style = MaterialTheme.typography.bodyMedium,
+      style = bodyStyle,
       textAlign = TextAlign.End,
       fontWeight = if (isHeader) fontWeight else FontWeight.Medium,
       color = color,
     )
   }
-  HorizontalDivider()
+  components.TableDivider()
 }

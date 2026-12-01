@@ -6,11 +6,10 @@ import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import com.tencent.tmm.kmmresource.compose.stringResource
 import ink.chyk.pass.NEUPassApplication
 import ink.chyk.pass.activities.MainActivity
-import ink.chyk.pass.repositories.SettingsRepository
 import ink.chyk.pass.resources.MR
 import ink.chyk.pass.utils.isDebug
 
@@ -58,21 +57,4 @@ internal actual fun platformSettingsLinks(onOpenWebPage: (String) -> Unit): List
   )
 }
 
-@Composable
-actual fun PlatformDynamicColorSetting(): Boolean {
-  val useSystemDynamicColor by SettingsRepository.useSystemDynamicColor.collectAsState()
-  val available = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-  SettingsCard(
-    name = stringResource(MR.strings.system_dynamic_color),
-    description = stringResource(
-      if (available) MR.strings.system_dynamic_color_description
-      else MR.strings.system_dynamic_color_unavailable,
-    ),
-    icon = MR.images.ic_fluent_weather_sunny_low_24_regular,
-    state = useSystemDynamicColor,
-    enabled = available,
-  ) {
-    SettingsRepository.setUseSystemDynamicColor(!useSystemDynamicColor)
-  }
-  return available && useSystemDynamicColor
-}
+internal actual fun platformDynamicColorAvailable(): Boolean? = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

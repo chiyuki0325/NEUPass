@@ -2,7 +2,9 @@ package ink.chyk.pass.features.apps
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -10,9 +12,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.tencent.tmm.kmmresource.compose.painterResource
 import com.tencent.tmm.kmmresource.compose.stringResource
+import ink.chyk.pass.components.MiuixPageTopBar
+import ink.chyk.pass.api.CampusApp
 import ink.chyk.pass.components.BackNavigationBar
 import ink.chyk.pass.resources.MR
+import ink.chyk.pass.ui.LocalUiStyle
+import ink.chyk.pass.ui.UiStyle
+import ink.chyk.pass.ui.platformScaffoldContentWindowInsets
 import kotlinx.serialization.ExperimentalSerializationApi
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalSerializationApi::class)
 @Composable
@@ -25,7 +38,33 @@ fun MoreAppsScreen(
   onOpenECard: () -> Unit,
 ) {
   val appCardsOrder by viewModel.appCardsOrder.collectAsState()
-  val chunkedAppLinks = AppLinks.links.chunked(4)
+  // 被隐藏的小程序应用卡片
+  val hiddenCards = appCardsOrder.filterNot { it.second }.map { it.first }
+  val listState = rememberLazyListState()
+  val appCard: @Composable (AppsComponents, String, Modifier) -> Unit = { components, id, modifier ->
+    AppCardImpl(components, id, viewModel, modifier, onOpenCampusRun, onOpenJwapp, onOpenECard)
+  }
+  when (LocalUiStyle.current) {
+    UiStyle.MATERIAL3 -> MoreAppsMaterialContent(
+      hiddenCards, AppLinks.links, listState, innerPadding, onBack, viewModel::openWebApp, appCard,
+    )
+    UiStyle.MIUIX -> MoreAppsMiuixContent(
+      hiddenCards, AppLinks.links, listState, innerPadding, onBack, viewModel::openWebApp, appCard,
+    )
+  }
+}
+
+@Composable
+private fun MoreAppsMaterialContent(
+  hiddenCards: List<String>,
+  links: List<AppLinks>,
+  listState: LazyListState,
+  innerPadding: PaddingValues,
+  onBack: () -> Unit,
+  onOpenWebApp: (CampusApp) -> Unit,
+  appCard: @Composable (AppsComponents, String, Modifier) -> Unit,
+) {
+  val chunkedAppLinks = links.chunked(4)
 
   Column(
     Modifier.fillMaxSize().padding(innerPadding).padding(16.dp),
@@ -37,14 +76,8 @@ fun MoreAppsScreen(
       title = stringResource(MR.strings.more_apps),
     )
 
-    LazyColumn {
-      // 被隐藏的小程序应用卡片
-      appCardsOrder.forEach {
-        if (!it.second) item(key = it.first) {
-          Spacer(Modifier.height(16.dp))
-          AppCardImpl(it.first, viewModel, Modifier.animateItem(), onOpenCampusRun, onOpenJwapp, onOpenECard)
-        }
-      }
+    LazyColumn(state = listState) {
+      appCardItems(hiddenCards) { id, modifier -> appCard(AppsMaterialComponents, id, modifier) }
       item { Spacer(Modifier.height(24.dp)) }
       item {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
@@ -64,7 +97,7 @@ fun MoreAppsScreen(
           rowAppLinks.forEach { app ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
               IconButton(
-                onClick = { viewModel.openWebApp(app.app) },
+                onClick = { onOpenWebApp(app.app) },
                 colors = IconButtonColors(
                   contentColor = MaterialTheme.colorScheme.onPrimary,
                   containerColor = MaterialTheme.colorScheme.primary,
@@ -81,6 +114,51 @@ fun MoreAppsScreen(
           }
         }
         Spacer(Modifier.height(16.dp))
+      }
+    }
+  }
+}
+
+@Composable
+private fun MoreAppsMiuixContent(
+  hiddenCards: List<String>,
+  links: List<AppLinks>,
+  listState: LazyListState,
+  innerPadding: PaddingValues,
+  onBack: () -> Unit,
+  onOpenWebApp: (CampusApp) -> Unit,
+  appCard: @Composable (AppsComponents, String, Modifier) -> Unit,
+) {
+  MiuixScaffold(
+    modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+    contentWindowInsets = platformScaffoldContentWindowInsets(),
+    topBar = { MiuixPageTopBar(stringResource(MR.strings.more_apps), onBack) },
+  ) { padding ->
+    LazyColumn(
+      state = listState,
+      modifier = Modifier.fillMaxSize().padding(padding),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+    ) {
+      appCardItems(hiddenCards, spaceBeforeFirst = false) { id, modifier ->
+        appCard(AppsMiuixComponents, id, modifier)
+      }
+      item("web-apps") {
+        if (hiddenCards.isNotEmpty()) Spacer(Modifier.height(16.dp))
+        MiuixText(
+          text = stringResource(MR.strings.web_apps_vpn),
+          style = MiuixTheme.textStyles.footnote1,
+          color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+          modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+        )
+        MiuixCard(Modifier.fillMaxWidth()) {
+          links.forEach { app ->
+            ArrowPreference(
+              title = stringResource(app.name),
+              startAction = { MiuixIcon(painterResource(app.icon), null, Modifier.size(24.dp)) },
+              onClick = { onOpenWebApp(app.app) },
+            )
+          }
+        }
       }
     }
   }

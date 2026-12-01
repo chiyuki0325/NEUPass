@@ -25,11 +25,21 @@ import androidx.compose.ui.unit.dp
 import com.tencent.tmm.kmmresource.compose.painterResource
 import com.tencent.tmm.kmmresource.compose.stringResource
 import ink.chyk.pass.resources.MR
+import ink.chyk.pass.ui.LocalUiStyle
+import ink.chyk.pass.ui.UiStyle
 import ink.chyk.pass.ui.platformScaffoldContentWindowInsets
 
 // 报错信息提示窗口（土豆服务器）
 @Composable
 fun RequestErrorScreen(isConnected: Boolean, onRetry: () -> Unit) {
+  when (LocalUiStyle.current) {
+    UiStyle.MATERIAL3 -> RequestErrorMaterialContent(isConnected, onRetry)
+    UiStyle.MIUIX -> RequestErrorMiuixContent(isConnected, onRetry)
+  }
+}
+
+@Composable
+private fun RequestErrorMaterialContent(isConnected: Boolean, onRetry: () -> Unit) {
   Scaffold(contentWindowInsets = platformScaffoldContentWindowInsets()) { innerPadding ->
     Box(
       modifier = Modifier

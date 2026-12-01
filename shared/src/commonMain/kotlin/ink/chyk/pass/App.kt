@@ -234,7 +234,7 @@ private fun MainWindowContent(
                 initialWeeks = if (destination.week in 1..31) 1 shl (destination.week - 1) else 0,
               )
             }
-            Box(Modifier.fillMaxSize().padding(innerPadding).padding(16.dp)) {
+            Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
               CourseEditScreen(
                 editViewModel,
                 onBack = navigation::back,

@@ -21,12 +21,17 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import com.tencent.tmm.kmmresource.compose.*
-import ink.chyk.pass.components.BackgroundCard
+import ink.chyk.pass.ui.LocalUiStyle
+import ink.chyk.pass.ui.UiStyle
 import ink.chyk.pass.models.*
 import ink.chyk.pass.resources.*
 import ink.chyk.pass.utils.*
 import kotlinx.coroutines.flow.*
 import kotlinx.datetime.*
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
 
 @Composable
 fun ExamsView(
@@ -39,10 +44,56 @@ fun ExamsView(
   val date by dateState.collectAsState()
   val exams by viewModel.exams.collectAsState()
 
+  when (LocalUiStyle.current) {
+    UiStyle.MATERIAL3 -> ExamsMaterialContent(date, exams, switchView, onImportCourses)
+    UiStyle.MIUIX -> ExamsMiuixContent(date, exams, switchView, onImportCourses)
+  }
+}
+
+@Composable
+private fun ExamsMaterialContent(
+  date: LocalDate,
+  exams: ExamState,
+  switchView: (CurrentCourseView) -> Unit,
+  onImportCourses: () -> Unit,
+) {
+  ExamsContent(date, exams, switchView, onImportCourses) { modifier ->
+    Text(
+      stringResource(MR.strings.my_exams_title),
+      modifier = modifier,
+      style = MaterialTheme.typography.headlineMedium,
+    )
+  }
+}
+
+@Composable
+private fun ExamsMiuixContent(
+  date: LocalDate,
+  exams: ExamState,
+  switchView: (CurrentCourseView) -> Unit,
+  onImportCourses: () -> Unit,
+) {
+  ExamsContent(date, exams, switchView, onImportCourses) { modifier ->
+    MiuixText(
+      stringResource(MR.strings.my_exams_title),
+      modifier = modifier,
+      style = MiuixTheme.textStyles.title2,
+    )
+  }
+}
+
+@Composable
+private fun ExamsContent(
+  date: LocalDate,
+  exams: ExamState,
+  switchView: (CurrentCourseView) -> Unit,
+  onImportCourses: () -> Unit,
+  title: @Composable (Modifier) -> Unit,
+) {
   Column(
     modifier = Modifier.fillMaxSize()
   ) {
-    ExamTitle(switchView)
+    ExamTitle(switchView, title)
     ExamSubtitle(
       exams.done.size,
       exams.todo.size
@@ -50,7 +101,7 @@ fun ExamsView(
     Spacer(modifier = Modifier.height(24.dp))
 
     if (exams.size > 0) {
-      BackgroundCard(
+      CoursePanel(
         modifier = Modifier.fillMaxWidth(),
       ) {
         ExamList(exams)
@@ -64,34 +115,21 @@ fun ExamsView(
 
 @Composable
 private fun ExamTitle(
-  switchView: (CurrentCourseView) -> Unit
+  switchView: (CurrentCourseView) -> Unit,
+  title: @Composable (Modifier) -> Unit,
 ) {
   Row(
     modifier = Modifier.fillMaxWidth(),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
-    Text(
-      stringResource(MR.strings.my_exams_title),
-      style = MaterialTheme.typography.headlineMedium,
-    )
-    Spacer(modifier = Modifier.weight(1f))
-    IconButton(
-      onClick = { switchView(CurrentCourseView.TODAY) }
-    ) {
-      Icon(
-        painter = painterResource(MR.images.ic_fluent_calendar_today_24_regular),
-        contentDescription = "日视图",
-      )
-    }
-    IconButton(
-      onClick = { switchView(CurrentCourseView.WEEK) }
-    ) {
-      Icon(
-        painter = painterResource(MR.images.ic_fluent_calendar_month_24_regular),
-        contentDescription = "周视图",
-      )
-    }
+    title(Modifier.weight(1f))
+    CourseIconButton(MR.images.ic_fluent_calendar_today_24_regular, "日视图", {
+      switchView(CurrentCourseView.TODAY)
+    })
+    CourseIconButton(MR.images.ic_fluent_calendar_month_24_regular, "周视图", {
+      switchView(CurrentCourseView.WEEK)
+    })
   }
 }
 
@@ -147,7 +185,7 @@ private fun ExamItem(it: RenderedExam, dark: Boolean) {
             .width(IntrinsicSize.Min)
             .height(68.dp)
         ) {
-          Text(
+          CourseItemText(
             it.start.time.format(DateTimeUtils.timeMinutesFormat),
             fontFamily = fontFamilyResource(MR.fonts.roboto_numeric.roboto_numeric),
             fontWeight = FontWeight.Medium
@@ -155,7 +193,7 @@ private fun ExamItem(it: RenderedExam, dark: Boolean) {
           Spacer(
             modifier = Modifier.weight(1f)
           )
-          Text(
+          CourseItemText(
             it.end.time.format(DateTimeUtils.timeMinutesFormat),
             fontFamily = fontFamilyResource(MR.fonts.roboto_numeric.roboto_numeric),
             fontWeight = FontWeight.Medium
@@ -176,7 +214,7 @@ private fun ExamItem(it: RenderedExam, dark: Boolean) {
           Row {
             Column(modifier = Modifier.weight(1f)) {
               // 课程名称
-              Text(
+              CourseItemText(
                 it.name,
                 style = TextStyle(
                   fontWeight = FontWeight.Bold,
@@ -186,7 +224,7 @@ private fun ExamItem(it: RenderedExam, dark: Boolean) {
                 overflow = TextOverflow.Ellipsis
               )
               // 考试日期
-              Text(
+              CourseItemText(
                 buildAnnotatedString {
                   append(it.date.toString())
                   append(" ")
@@ -200,13 +238,15 @@ private fun ExamItem(it: RenderedExam, dark: Boolean) {
               )
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-              painter = painterResource(it.genre.iconResource),
-              contentDescription = "Course Genre Icon",
-            )
+            val icon = painterResource(it.genre.iconResource)
+            if (LocalUiStyle.current == UiStyle.MIUIX) {
+              MiuixIcon(icon, "Course Genre Icon")
+            } else {
+              Icon(icon, "Course Genre Icon")
+            }
           }
           // 考试地点
-          Text(
+          CourseItemText(
             buildAnnotatedString {
               // 地点
               append(it.location + " - ")
@@ -256,10 +296,12 @@ private fun ExamSubtitle(
     enter = fadeIn() + expandHorizontally(expandFrom = Alignment.Start),
     exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start)
   ) {
-    Text(
-      text = stringResource(MR.strings.exams_subtitle, doneCount, todoCount),
-      style = MaterialTheme.typography.bodyMedium,
-      modifier = Modifier.animateContentSize() // 内容大小变化的动画
-    )
+    // 内容大小变化的动画
+    val modifier = Modifier.animateContentSize()
+    val text = stringResource(MR.strings.exams_subtitle, doneCount, todoCount)
+    when (LocalUiStyle.current) {
+      UiStyle.MATERIAL3 -> Text(text, style = MaterialTheme.typography.bodyMedium, modifier = modifier)
+      UiStyle.MIUIX -> MiuixText(text, style = MiuixTheme.textStyles.body2, modifier = modifier)
+    }
   }
 }

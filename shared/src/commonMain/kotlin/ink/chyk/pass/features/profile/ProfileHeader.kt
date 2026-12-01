@@ -13,18 +13,19 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
-import ink.chyk.pass.api.portal.*
 import ink.chyk.pass.components.*
 import ink.chyk.pass.repositories.SettingsRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 
 @Composable
-fun ProfileHeader(
+internal fun rememberProfileHeaderState(
   viewModel: ProfileViewModel,
   onAvatarSelected: () -> Unit,
-) {
+): ProfileHeaderState {
   // 大头，学号等
 
   val userInfo by viewModel.userInfo.collectAsState()
@@ -55,53 +56,103 @@ fun ProfileHeader(
   }
 
   val info = userInfo
-  BoxWithConstraints(
-    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-  ) {
-    val avatarSize = minOf(120.dp, maxWidth * 0.45f)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      if (info == null) {
-        AvatarSkeleton(Modifier.size(avatarSize))
-      } else {
-        Avatar(picker, avatar, Modifier.size(avatarSize))
+  return ProfileHeaderState(
+    isLoading = info == null,
+    name = displayName,
+    details = info?.let { "${it.depart} ${it.identity}\n学号: $displayStudentId\n邮箱: $displayEmail" }.orEmpty(),
+    avatar = avatar,
+    onChooseAvatar = picker::launch,
+    onCopyStudentId = {
+      if (info != null) {
+        platformCopyText(info.xgh, info.xgh)
+        platformNotify("已复制学号")
       }
-      Spacer(Modifier.width(16.dp))
-      Column(Modifier.weight(1f)) {
-        if (info == null) {
-          ProfileDetailsSkeleton()
-        } else {
-          Text(
-            text = displayName,
-            style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold),
-          )
-          Spacer(Modifier.height(8.dp))
-          Text(
-            text = "${info.depart} ${info.identity}\n学号: $displayStudentId\n邮箱: $displayEmail",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.clickable {
-              platformCopyText(info.xgh, info.xgh)
-              platformNotify("已复制学号")
-            },
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-      }
+    },
+  )
+}
+
+internal data class ProfileHeaderState(
+  val isLoading: Boolean,
+  val name: String,
+  val details: String,
+  val avatar: ImageBitmap?,
+  val onChooseAvatar: () -> Unit,
+  val onCopyStudentId: () -> Unit,
+)
+
+@Composable
+internal fun ProfileHeaderMaterialContent(state: ProfileHeaderState) {
+  val nameStyle = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold)
+  val bodyStyle = MaterialTheme.typography.bodyMedium
+  ProfileHeaderLayout(state, Modifier.padding(horizontal = 16.dp)) {
+    if (state.isLoading) {
+      ProfileDetailsSkeleton(nameStyle, bodyStyle)
+    } else {
+      Text(text = state.name, style = nameStyle)
+      Spacer(Modifier.height(8.dp))
+      Text(
+        text = state.details,
+        style = bodyStyle,
+        modifier = Modifier.clickable(onClick = state.onCopyStudentId),
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }
 
+@Composable
+internal fun ProfileHeaderMiuixContent(state: ProfileHeaderState) {
+  val nameStyle = MiuixTheme.textStyles.title2
+  val bodyStyle = MiuixTheme.textStyles.body2
+  ProfileHeaderLayout(state) {
+    if (state.isLoading) {
+      ProfileDetailsSkeleton(nameStyle, bodyStyle)
+    } else {
+      MiuixText(text = state.name, style = nameStyle)
+      Spacer(Modifier.height(8.dp))
+      MiuixText(
+        text = state.details,
+        style = bodyStyle,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.clickable(onClick = state.onCopyStudentId),
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+@Composable
+private fun ProfileHeaderLayout(
+  state: ProfileHeaderState,
+  modifier: Modifier = Modifier,
+  details: @Composable ColumnScope.() -> Unit,
+) {
+  BoxWithConstraints(Modifier.fillMaxWidth().then(modifier)) {
+    val avatarSize = minOf(120.dp, maxWidth * 0.45f)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      if (state.isLoading) {
+        AvatarSkeleton(Modifier.size(avatarSize))
+      } else {
+        Avatar(state.onChooseAvatar, state.avatar, Modifier.size(avatarSize))
+      }
+      Spacer(Modifier.width(16.dp))
+      Column(Modifier.weight(1f), content = details)
+    }
+  }
+}
 
 @Composable
 private fun Avatar(
-  picker: UploadAvatarPicker,
+  onChooseAvatar: () -> Unit,
   avatar: ImageBitmap?,
   modifier: Modifier,
 ) {
   Box(
     modifier = modifier
       .clip(RoundedCornerShape(8.dp))
-      .clickable { picker.launch() }
+      .clickable(onClick = onChooseAvatar)
   ) {
     if (avatar != null) {
       Image(
@@ -117,10 +168,7 @@ private fun Avatar(
 }
 
 @Composable
-private fun ProfileDetailsSkeleton() {
-  val nameStyle = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold)
-  val bodyStyle = MaterialTheme.typography.bodyMedium
-
+private fun ProfileDetailsSkeleton(nameStyle: TextStyle, bodyStyle: TextStyle) {
   TextSkeleton(style = nameStyle, width = 120.dp)
   Spacer(Modifier.height(8.dp))
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

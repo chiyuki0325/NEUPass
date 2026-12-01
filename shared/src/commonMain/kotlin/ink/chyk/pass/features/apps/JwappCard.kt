@@ -2,12 +2,11 @@ package ink.chyk.pass.features.apps
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,13 +25,13 @@ import androidx.compose.ui.unit.sp
 import com.tencent.tmm.kmmresource.compose.stringResource
 import ink.chyk.pass.LoadingState
 import ink.chyk.pass.components.shimmerContent
+import ink.chyk.pass.models.StoredGrade
 import ink.chyk.pass.repositories.CacheResult
 import ink.chyk.pass.resources.MR
-import ink.chyk.pass.ui.success
-import ink.chyk.pass.ui.warning
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun JwappCard(mgr: JwappManager, onOpenJwapp: () -> Unit) {
+internal fun JwappCard(components: AppsComponents, mgr: JwappManager, onOpenJwapp: () -> Unit) {
   LaunchedEffect(Unit) {
     mgr.initJwapp()
   }
@@ -48,42 +47,44 @@ fun JwappCard(mgr: JwappManager, onOpenJwapp: () -> Unit) {
     LoadingState.SUCCESS -> AnnotatedString("")
   }
 
-  AppCard(
-    icon = MR.images.ic_fluent_hat_graduation_48_regular,
-    title = stringResource(MR.strings.jwapp),
-    subtitle = subtitle,
-    subtitleMaxLines = 1,
-    subtitleContent = {
+  components.JwappSummary(
+    subtitle = {
       if (summary != null) {
-        Row(
+        FlowRow(
           modifier = Modifier.shimmerContent(
             isLoading = isLoading,
             durationMillis = 1000,
             sweepWidth = 1.5f,
           ),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          Text("绩点 ", maxLines = 1, softWrap = false)
-          Text(
-            text = summary.averageGpa,
-            fontWeight = FontWeight.Bold,
+          // 窗口窄时，标签和对应数字一起换行，保留完整绩点和排名。
+          components.DetailsText(
+            text = buildAnnotatedString {
+              append("绩点 ")
+              withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                append(summary.averageGpa)
+              }
+            },
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.alignByBaseline(),
           )
-          Text(
+          components.DetailsText(
             text = buildAnnotatedString {
-              append(" 专业排名 ")
+              append("专业排名 ")
               withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
                 append(summary.averageGpaRank)
               }
             },
+            modifier = Modifier.alignByBaseline(),
             maxLines = 1,
             softWrap = false,
           )
         }
       } else {
-        Text(
+        components.DetailsText(
           text = subtitle,
           modifier = Modifier.shimmerContent(
             isLoading = isLoading,
@@ -93,44 +94,45 @@ fun JwappCard(mgr: JwappManager, onOpenJwapp: () -> Unit) {
         )
       }
     },
-    jumpButtonIcon = MR.images.ic_fluent_home_more_48_regular,
-    jumpButtonClick = onOpenJwapp,
+    onOpen = onOpenJwapp,
+    details = if (grades.isNotEmpty()) {
+      { JwappRecentGrades(components, grades) }
+    } else null,
+  )
+}
+
+@Composable
+private fun JwappRecentGrades(components: AppsComponents, grades: List<StoredGrade>) {
+  Column(
+    modifier = Modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    if (grades.isNotEmpty()) {
-      Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        JwappGradeRow(
-          courseName = "课程",
-          credits = "学分",
-          totalGrade = "成绩",
-          gpa = "绩点",
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        grades.take(4).forEach { stored ->
-          val grade = stored.grade
-          JwappGradeRow(
-            courseName = grade.courseName,
-            credits = grade.credits.toString().removeSuffix(".0"),
-            totalGrade = grade.totalGrade,
-            gpa = grade.gpa,
-            color = MaterialTheme.colorScheme.onSurface,
-            gpaColor = when (grade.gpa.firstOrNull()) {
-              '4' -> MaterialTheme.colorScheme.success
-              '3' -> MaterialTheme.colorScheme.warning
-              '1', '2' -> MaterialTheme.colorScheme.error
-              else -> MaterialTheme.colorScheme.onSurface
-            },
-          )
-        }
-      }
+    JwappGradeRow(
+      components = components,
+      courseName = "课程",
+      credits = "学分",
+      totalGrade = "成绩",
+      gpa = "绩点",
+      color = components.detailsColor(secondary = true),
+    )
+    grades.take(4).forEach { stored ->
+      val grade = stored.grade
+      JwappGradeRow(
+        components = components,
+        courseName = grade.courseName,
+        credits = grade.credits.toString().removeSuffix(".0"),
+        totalGrade = grade.totalGrade,
+        gpa = grade.gpa,
+        color = components.detailsColor(),
+        gpaColor = components.gradeColor(grade.gpa),
+      )
     }
   }
 }
 
 @Composable
 private fun JwappGradeRow(
+  components: AppsComponents,
   courseName: String,
   credits: String,
   totalGrade: String,
@@ -142,17 +144,17 @@ private fun JwappGradeRow(
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Text(
+    components.DetailsText(
       text = courseName,
       color = color,
       fontSize = 15.sp,
       lineHeight = 18.sp,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.weight(1f),
+      modifier = Modifier.weight(1f).alignByBaseline(),
     )
     listOf(credits, totalGrade, gpa).forEachIndexed { index, value ->
-      Text(
+      components.DetailsText(
         text = value,
         color = if (index == 2) gpaColor else color,
         fontSize = 15.sp,
@@ -160,7 +162,7 @@ private fun JwappGradeRow(
         textAlign = TextAlign.End,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.width(48.dp),
+        modifier = Modifier.width(48.dp).alignByBaseline(),
       )
     }
   }
