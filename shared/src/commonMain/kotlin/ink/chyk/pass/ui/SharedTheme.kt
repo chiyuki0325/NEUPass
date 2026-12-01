@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import com.materialkolor.rememberDynamicColorScheme
 import ink.chyk.pass.PlatformTheme
 import ink.chyk.pass.repositories.SettingsRepository
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
@@ -35,7 +36,10 @@ internal fun AppMiuixTheme(content: @Composable () -> Unit) {
         if (dark) darkColorScheme(primary = primary, onPrimary = onPrimary)
         else lightColorScheme(primary = primary, onPrimary = onPrimary)
     }
-    MiuixTheme(colors = colors, content = content)
+    MiuixTheme(colors = colors) {
+        // miuix 0.9.4 的 colors 重载没有设置默认前景色，卡片外的文字会沿用黑色。
+        CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+    }
 }
 
 @Composable
