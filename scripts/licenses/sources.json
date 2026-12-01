@@ -3,7 +3,7 @@
     "com.tencent.kuiklybase:resource-core": "0.0.1-neupass.21",
     "com.tencent.kuiklybase:resource-compose": "0.0.1-neupass.21",
     "com.tencent:mmkv": "2.4.2",
-    "org.jetbrains.skiko:skiko-awt": "0.9.37.4",
+    "org.jetbrains.skiko:skiko-awt": "0.150.2",
     "io.github.kdroidfilter:composewebview": "1.0.0-beta-02",
     "io.github.kdroidfilter:wrywebview": "1.0.0-beta-02-neupass.1"
   },
@@ -31,6 +31,14 @@
     "a953261c1ab0a39c092979a5ef28d565": {
       "name": "Unicode License V3及ICU第三方告知",
       "url": "https://raw.githubusercontent.com/unicode-org/icu/release-77-1/LICENSE"
+    },
+    "Unicode-3.0": {
+      "name": "Unicode License V3及ICU第三方告知",
+      "url": "https://raw.githubusercontent.com/unicode-org/icu/release-77-1/LICENSE"
+    },
+    "LGPL-2.1-or-later": {
+      "name": "GNU Lesser General Public License 2.1",
+      "url": "https://raw.githubusercontent.com/java-native-access/jna/5.18.1/LGPL2.1"
     },
     "GPL-2.0-CPE": {
       "name": "GPL-2.0 with Classpath Exception",
@@ -134,7 +142,7 @@
       "sources": [
         {
           "name": "Skiko NOTICE",
-          "url": "https://raw.githubusercontent.com/JetBrains/skiko/v0.9.37.4/NOTICE"
+          "url": "https://raw.githubusercontent.com/JetBrains/skiko/v0.150.2/NOTICE"
         }
       ]
     }
@@ -169,8 +177,8 @@
     {
       "uniqueId": "native:skia",
       "name": "Skia及内置组件",
-      "artifactVersion": "m138-80d088a-1（Skiko 0.9.37.4）",
-      "website": "https://github.com/JetBrains/skia/tree/80d088a",
+      "artifactVersion": "m150-a3f509bf52（Skiko 0.150.2）",
+      "website": "https://github.com/JetBrains/skia/tree/a3f509bf52",
       "description": "Skiko使用的Skia预编译版本。下列告知包含Skia、SkCMS、字体、图像解码和着色器相关组件。",
       "notices": [
         "This software uses the FreeType Project (https://freetype.org/).",
@@ -179,51 +187,51 @@
       "sources": [
         {
           "name": "Skia BSD-3-Clause",
-          "url": "https://raw.githubusercontent.com/JetBrains/skia/80d088a/LICENSE"
+          "url": "https://raw.githubusercontent.com/JetBrains/skia/a3f509bf52/LICENSE"
         },
         {
           "name": "Vulkan Headers",
-          "url": "https://github.com/JetBrains/skia-pack/releases/download/m138-80d088a-1/Skia-m138-80d088a-1-linux-Release-arm64.zip",
+          "url": "https://github.com/JetBrains/skia/releases/download/m150-a3f509bf52/Skia-m150-a3f509bf52-linux-Release-x64.zip",
           "member": "include/third_party/vulkan/LICENSE"
         },
         {
           "name": "ANGLE",
-          "url": "https://github.com/JetBrains/skia-pack/releases/download/m138-80d088a-1/Skia-m138-80d088a-1-linux-Release-arm64.zip",
+          "url": "https://github.com/JetBrains/skia/releases/download/m150-a3f509bf52/Skia-m150-a3f509bf52-linux-Release-x64.zip",
           "member": "third_party/externals/angle2/LICENSE"
         },
         {
           "name": "libpng",
-          "url": "https://github.com/JetBrains/skia-pack/releases/download/m138-80d088a-1/Skia-m138-80d088a-1-linux-Release-arm64.zip",
+          "url": "https://github.com/JetBrains/skia/releases/download/m150-a3f509bf52/Skia-m150-a3f509bf52-linux-Release-x64.zip",
           "member": "third_party/externals/libpng/LICENSE"
         },
         {
           "name": "libwebp",
-          "url": "https://github.com/JetBrains/skia-pack/releases/download/m138-80d088a-1/Skia-m138-80d088a-1-linux-Release-arm64.zip",
+          "url": "https://github.com/JetBrains/skia/releases/download/m150-a3f509bf52/Skia-m150-a3f509bf52-linux-Release-x64.zip",
           "member": "third_party/externals/libwebp/COPYING"
         },
         {
           "name": "HarfBuzz",
-          "url": "https://github.com/JetBrains/skia-pack/releases/download/m138-80d088a-1/Skia-m138-80d088a-1-linux-Release-arm64.zip",
+          "url": "https://github.com/JetBrains/skia/releases/download/m150-a3f509bf52/Skia-m150-a3f509bf52-linux-Release-x64.zip",
           "member": "third_party/externals/harfbuzz/COPYING"
         },
         {
           "name": "SwiftShader",
-          "url": "https://github.com/JetBrains/skia-pack/releases/download/m138-80d088a-1/Skia-m138-80d088a-1-linux-Release-arm64.zip",
+          "url": "https://github.com/JetBrains/skia/releases/download/m150-a3f509bf52/Skia-m150-a3f509bf52-linux-Release-x64.zip",
           "member": "third_party/externals/swiftshader/LICENSE.txt"
         },
         {
           "name": "zlib",
-          "url": "https://github.com/JetBrains/skia-pack/releases/download/m138-80d088a-1/Skia-m138-80d088a-1-linux-Release-arm64.zip",
+          "url": "https://github.com/JetBrains/skia/releases/download/m150-a3f509bf52/Skia-m150-a3f509bf52-linux-Release-x64.zip",
           "member": "third_party/externals/zlib/LICENSE"
         },
         {
           "name": "FreeType FTL",
-          "url": "https://chromium.googlesource.com/chromium/src/third_party/freetype2/+/702e4a1d32e4b911e85cc7df84b3ba395c28dab3/docs/FTL.TXT?format=TEXT",
+          "url": "https://chromium.googlesource.com/chromium/src/third_party/freetype2/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/docs/FTL.TXT?format=TEXT",
           "base64": true
         },
         {
           "name": "FreeType第三方告知",
-          "url": "https://chromium.googlesource.com/chromium/src/third_party/freetype2/+/702e4a1d32e4b911e85cc7df84b3ba395c28dab3/LICENSE.TXT?format=TEXT",
+          "url": "https://chromium.googlesource.com/chromium/src/third_party/freetype2/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/LICENSE.TXT?format=TEXT",
           "base64": true
         },
         {
@@ -243,7 +251,7 @@
         },
         {
           "name": "Expat",
-          "url": "https://chromium.googlesource.com/external/github.com/libexpat/libexpat/+/8e49998f003d693213b538ef765814c7d21abada/expat/COPYING?format=TEXT",
+          "url": "https://chromium.googlesource.com/external/github.com/libexpat/libexpat/+/6154446fccefbf3ca644894f598969113b0c7bcd/expat/COPYING?format=TEXT",
           "base64": true
         },
         {

@@ -75,6 +75,27 @@ def load_reports():
     return libraries, documents, artifacts
 
 
+def pom_license_nodes(pom, cache_root, namespace):
+    visited = set()
+    while True:
+        licenses = pom.findall("m:licenses/m:license", namespace)
+        if licenses:
+            return licenses
+        parent = tuple(
+            pom.findtext(f"m:parent/m:{field}", namespaces=namespace)
+            for field in ("groupId", "artifactId", "version")
+        )
+        if not all(parent) or parent in visited:
+            return []
+        visited.add(parent)
+        group, artifact, version = parent
+        directory = cache_root / group / artifact / version
+        parent_pom = next(directory.glob(f"*/{artifact}-{version}.pom"), None)
+        if parent_pom is None:
+            return []
+        pom = ElementTree.parse(parent_pom)
+
+
 def metadata_for(artifact, metadata):
     identifier = artifact["id"]
     candidates = [
@@ -98,7 +119,7 @@ def metadata_for(artifact, metadata):
             if library.get("name") == name and library.get("website") == website:
                 return library
         licenses = []
-        for license_node in pom.findall("m:licenses/m:license", namespace):
+        for license_node in pom_license_nodes(pom, version_directory.parents[2], namespace):
             license_name = license_node.findtext("m:name", namespaces=namespace) or ""
             url = license_node.findtext("m:url", namespaces=namespace) or ""
             combined = (license_name + " " + url).lower()
@@ -108,6 +129,8 @@ def metadata_for(artifact, metadata):
                 licenses.append("MIT")
             elif "bsd" in combined and "3" in combined:
                 licenses.append("BSD-3-Clause")
+            elif license_name in ("LGPL-2.1-or-later", "Unicode-3.0"):
+                licenses.append(license_name)
             else:
                 raise ValueError(f"Unmapped POM license: {identifier} / {license_name}")
         if licenses:

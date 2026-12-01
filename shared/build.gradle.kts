@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.android.library)
-    id("com.tencent.kuiklybase.resource.generator") version "0.0.1-neupass.21"
+    id("com.tencent.kuiklybase.resource.generator") version "0.0.1-neupass.22"
 }
 
 val isAppleHost =
@@ -120,7 +120,7 @@ kotlin {
 
 android {
     namespace = "ink.chyk.pass"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         minSdk = 28
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

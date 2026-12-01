@@ -1,7 +1,7 @@
 pluginManagement {
     // 本地开发 KmmResource 时可恢复这段 composite build。
     /*
-    val kmmResourceVersion = "0.0.1-neupass.21"
+    val kmmResourceVersion = "0.0.1-neupass.22"
     val kmmResourceDir = settings.layout.rootDirectory.dir(".gradle/vcs/KmmResource-$kmmResourceVersion").asFile
     if (!kmmResourceDir.resolve("settings.gradle.kts").exists()) {
         settings.providers.exec {
@@ -15,11 +15,11 @@ pluginManagement {
     includeBuild(kmmResourceDir)
     */
     repositories {
+        google()
+        mavenCentral()
         gradlePluginPortal()
         maven("https://artifacts.chyk.ink/maven")
         maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
-        google()
-        mavenCentral()
     }
 }
 
@@ -29,8 +29,8 @@ dependencyResolutionManagement {
         google()
         maven("https://artifacts.chyk.ink/maven")
         mavenCentral()
-        maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
         maven("https://maven.eazytec-cloud.com/nexus/repository/maven-public/")
+        maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
     }
 }
 
@@ -41,7 +41,7 @@ val rootLocalProperties = layout.rootDirectory.file("local.properties").asFile
 
 // 本地开发 KmmResource 时可恢复这段 composite build。
 /*
-val kmmResourceVersion = "0.0.1-neupass.21"
+val kmmResourceVersion = "0.0.1-neupass.22"
 val kmmResourceDir = layout.rootDirectory.dir(".gradle/vcs/KmmResource-$kmmResourceVersion").asFile
 if (rootLocalProperties.exists()) {
     rootLocalProperties.copyTo(kmmResourceDir.resolve("local.properties"), overwrite = true)
