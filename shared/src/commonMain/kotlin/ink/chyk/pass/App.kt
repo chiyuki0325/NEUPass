@@ -200,9 +200,15 @@ private fun MainWindowContent(
             Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
               SettingsScreen(
                 onBack = navigation::back,
+                onOpenUiStyles = { navigation.navigate(MainDestination.UiStyleSettings) },
                 onOpenThemeColors = { navigation.navigate(MainDestination.ThemeColors) },
                 onOpenWebPage = { navigator.open(AppWindow.WebPage(it), AppWindowOpenMode.PUSH) },
               )
+            }
+          }
+          entry<MainDestination.UiStyleSettings> {
+            Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+              UiStyleScreen(onBack = navigation::back)
             }
           }
           entry<MainDestination.OpenSourceLicenses> {

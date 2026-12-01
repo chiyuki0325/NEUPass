@@ -1,21 +1,19 @@
 package ink.chyk.pass.features.settings
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import com.tencent.tmm.kmmresource.compose.painterResource
 import com.tencent.tmm.kmmresource.compose.stringResource
 import com.tencent.tmm.kmmresource.resource.ImageResource
 import ink.chyk.pass.resources.MR
-import ink.chyk.pass.ui.UiStyle
 import ink.chyk.pass.ui.platformScaffoldContentWindowInsets
 
 @Composable
@@ -39,13 +37,21 @@ internal fun SettingsMaterialContent(
         }
         Text(stringResource(MR.strings.settings), style = MaterialTheme.typography.headlineLarge)
       }
-      MaterialStylePreference(state.uiStyle, actions.onSelectUiStyle)
-      SettingsCard(
-        stringResource(MR.strings.theme_colors),
-        stringResource(MR.strings.theme_colors_description),
-        MR.images.ic_fluent_calligraphy_pen_24_regular,
-        onClick = actions.onOpenThemeColors,
-      )
+      Card(Modifier.fillMaxWidth().padding(8.dp)) {
+        AppearanceSettingsRow(
+          name = stringResource(MR.strings.ui_style),
+          description = stringResource(MR.strings.ui_style_description),
+          icon = MR.images.ic_fluent_apps_24_filled,
+          value = state.uiStyle.label,
+          onClick = actions.onOpenUiStyles,
+        )
+        AppearanceSettingsRow(
+          name = stringResource(MR.strings.theme_colors),
+          description = stringResource(MR.strings.theme_colors_description),
+          icon = MR.images.ic_fluent_calligraphy_pen_24_regular,
+          onClick = actions.onOpenThemeColors,
+        )
+      }
       SettingsCard(
         stringResource(MR.strings.raise_passcode_brightness),
         stringResource(MR.strings.raise_passcode_brightness_description),
@@ -86,37 +92,26 @@ internal fun SettingsMaterialContent(
 }
 
 @Composable
-private fun MaterialStylePreference(selected: UiStyle, onSelect: (UiStyle) -> Unit) {
-  var expanded by remember { mutableStateOf(false) }
-  SettingsCard(
-    name = stringResource(MR.strings.ui_style),
-    description = stringResource(MR.strings.ui_style_description),
-    icon = MR.images.ic_fluent_apps_24_filled,
-    modifier = Modifier.semantics { role = Role.DropdownList },
+private fun AppearanceSettingsRow(
+  name: String,
+  description: String,
+  icon: ImageResource,
+  value: String? = null,
+  onClick: () -> Unit,
+) {
+  MaterialSettingsRow(
+    name = name,
+    description = description,
+    icon = icon,
+    modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     trailingContent = {
-      Box {
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(selected.label, style = MaterialTheme.typography.bodyMedium)
-          Icon(painterResource(MR.images.ic_fluent_chevron_down_24_regular), null, Modifier.size(20.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (value != null) {
+          Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-          UiStyle.entries.forEach { style ->
-            DropdownMenuItem(
-              text = { Text(style.label) },
-              onClick = {
-                expanded = false
-                onSelect(style)
-              },
-              leadingIcon = { RadioButton(selected = style == selected, onClick = null) },
-            )
-          }
-        }
+        Icon(painterResource(MR.images.ic_fluent_chevron_right_20_filled), null, Modifier.size(20.dp))
       }
     },
-    onClick = { expanded = true },
   )
 }
 
@@ -132,26 +127,41 @@ fun SettingsCard(
   onClick: () -> Unit,
 ) {
   Card(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().padding(8.dp)) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier.padding(16.dp).defaultMinSize(minHeight = 48.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-        Icon(painterResource(icon), name, modifier = Modifier.size(32.dp))
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-          Text(name, fontWeight = FontWeight.Bold)
-          Text(description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth(), softWrap = true)
-        }
+    MaterialSettingsRow(
+      name,
+      description,
+      icon,
+      trailingContent = if (state == null) trailingContent else {
+        { Switch(checked = state, enabled = enabled, onCheckedChange = { onClick() }) }
+      },
+    )
+  }
+}
+
+@Composable
+private fun MaterialSettingsRow(
+  name: String,
+  description: String,
+  icon: ImageResource,
+  modifier: Modifier = Modifier,
+  trailingContent: (@Composable () -> Unit)? = null,
+) {
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    modifier = modifier.fillMaxWidth().padding(16.dp).defaultMinSize(minHeight = 48.dp),
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+      Icon(painterResource(icon), name, modifier = Modifier.size(32.dp))
+      Spacer(modifier = Modifier.width(16.dp))
+      Column(modifier = Modifier.weight(1f)) {
+        Text(name, fontWeight = FontWeight.Bold)
+        Text(description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth(), softWrap = true)
       }
-      if (state != null) {
-        Spacer(modifier = Modifier.width(16.dp))
-        Switch(checked = state, enabled = enabled, onCheckedChange = { onClick() })
-      } else if (trailingContent != null) {
-        Spacer(modifier = Modifier.width(16.dp))
-        trailingContent()
-      }
+    }
+    if (trailingContent != null) {
+      Spacer(modifier = Modifier.width(16.dp))
+      trailingContent()
     }
   }
 }

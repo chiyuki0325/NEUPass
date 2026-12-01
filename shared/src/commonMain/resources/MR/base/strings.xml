@@ -100,6 +100,17 @@
     <string name="settings">设置</string>
     <string name="ui_style">界面风格</string>
     <string name="ui_style_description">切换应用的设计风格。</string>
+    <string name="ui_style_material_description">Google Android 设计风格，采用生动的色块带来表现力。</string>
+    <string name="ui_style_miuix_description">小米 HyperOS 设计风格，简洁克制，注重秩序感。</string>
+    <string name="ui_style_demo_focus">专注计划</string>
+    <string name="ui_style_demo_preset">预设</string>
+    <string name="ui_style_demo_reading">阅读</string>
+    <string name="ui_style_demo_study">学习</string>
+    <string name="ui_style_demo_break">休息</string>
+    <string name="ui_style_demo_reminder">结束提醒</string>
+    <string name="ui_style_demo_duration">时长</string>
+    <string name="ui_style_demo_minutes">%1$d 分钟</string>
+    <string name="ui_style_demo_reset">重置</string>
     <string name="theme_colors">应用配色</string>
     <string name="theme_colors_description">选择应用使用的主题颜色。</string>
     <string name="custom_theme_color_description">在调色盘中选择一种主题颜色。</string>

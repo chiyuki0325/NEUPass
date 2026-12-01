@@ -37,6 +37,9 @@ sealed interface MainDestination : NavKey {
   data object Settings : MainDestination
 
   @Serializable
+  data object UiStyleSettings : MainDestination
+
+  @Serializable
   data object ThemeColors : MainDestination
 
   @Serializable
@@ -53,6 +56,7 @@ internal val mainNavigationConfiguration = SavedStateConfiguration {
       subclass(MainDestination.MoreApps::class)
       subclass(MainDestination.ECardRecords::class)
       subclass(MainDestination.Settings::class)
+      subclass(MainDestination.UiStyleSettings::class)
       subclass(MainDestination.ThemeColors::class)
       subclass(MainDestination.OpenSourceLicenses::class)
     }

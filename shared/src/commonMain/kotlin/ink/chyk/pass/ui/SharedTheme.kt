@@ -20,19 +20,22 @@ internal fun AppUiTheme(content: @Composable () -> Unit) {
         CompositionLocalProvider(LocalUiStyle provides style) {
             when (style) {
                 UiStyle.MATERIAL3 -> appContent(content)
-                UiStyle.MIUIX -> {
-                    val dark = isSystemInDarkTheme()
-                    val primary = MaterialTheme.colorScheme.primary
-                    val onPrimary = MaterialTheme.colorScheme.onPrimary
-                    val colors = remember(dark, primary, onPrimary) {
-                        if (dark) darkColorScheme(primary = primary, onPrimary = onPrimary)
-                        else lightColorScheme(primary = primary, onPrimary = onPrimary)
-                    }
-                    MiuixTheme(colors = colors) { appContent(content) }
-                }
+                UiStyle.MIUIX -> AppMiuixTheme { appContent(content) }
             }
         }
     }
+}
+
+@Composable
+internal fun AppMiuixTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val primary = MaterialTheme.colorScheme.primary
+    val onPrimary = MaterialTheme.colorScheme.onPrimary
+    val colors = remember(dark, primary, onPrimary) {
+        if (dark) darkColorScheme(primary = primary, onPrimary = onPrimary)
+        else lightColorScheme(primary = primary, onPrimary = onPrimary)
+    }
+    MiuixTheme(colors = colors, content = content)
 }
 
 @Composable

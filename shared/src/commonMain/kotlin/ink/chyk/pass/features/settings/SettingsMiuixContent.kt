@@ -10,17 +10,16 @@ import androidx.compose.ui.unit.dp
 import com.tencent.tmm.kmmresource.compose.painterResource
 import com.tencent.tmm.kmmresource.compose.stringResource
 import com.tencent.tmm.kmmresource.resource.ImageResource
+import ink.chyk.pass.components.MiuixPageTopBar
 import ink.chyk.pass.resources.MR
-import ink.chyk.pass.ui.UiStyle
 import ink.chyk.pass.ui.platformScaffoldContentWindowInsets
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun SettingsMiuixContent(
@@ -31,40 +30,41 @@ internal fun SettingsMiuixContent(
   Scaffold(
     contentWindowInsets = platformScaffoldContentWindowInsets(),
     topBar = {
-      SmallTopAppBar(
+      MiuixPageTopBar(
         title = stringResource(MR.strings.settings),
-        navigationIcon = {
-          IconButton(onClick = actions.onBack, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(MR.images.ic_fluent_chevron_left_20_filled), "Back")
-          }
-        },
+        onBack = actions.onBack,
       )
     },
   ) { padding ->
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
       Column(
         modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
-          .verticalScroll(scrollState).padding(horizontal = 16.dp, vertical = 12.dp),
+          .verticalScroll(scrollState).padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Card(Modifier.fillMaxWidth()) {
-          OverlayDropdownPreference(
+          ArrowPreference(
             title = stringResource(MR.strings.ui_style),
             summary = stringResource(MR.strings.ui_style_description),
-            items = UiStyle.entries.map { it.label },
-            selectedIndex = state.uiStyle.ordinal,
             startAction = { SettingIcon(MR.images.ic_fluent_apps_24_filled) },
-            onSelectedIndexChange = { actions.onSelectUiStyle(UiStyle.entries[it]) },
+            endActions = {
+              Text(
+                state.uiStyle.label,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+              )
+            },
+            onClick = actions.onOpenUiStyles,
           )
-        }
-
-        Card(Modifier.fillMaxWidth()) {
           ArrowPreference(
             title = stringResource(MR.strings.theme_colors),
             summary = stringResource(MR.strings.theme_colors_description),
             startAction = { SettingIcon(MR.images.ic_fluent_calligraphy_pen_24_regular) },
             onClick = actions.onOpenThemeColors,
           )
+        }
+
+        Card(Modifier.fillMaxWidth()) {
           MiuixSettingSwitch(
             stringResource(MR.strings.raise_passcode_brightness),
             stringResource(MR.strings.raise_passcode_brightness_description),

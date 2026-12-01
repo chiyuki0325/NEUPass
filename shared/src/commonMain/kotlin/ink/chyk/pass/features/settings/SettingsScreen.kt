@@ -10,6 +10,7 @@ import ink.chyk.pass.utils.isDebug
 @Composable
 fun SettingsScreen(
   onBack: () -> Unit,
+  onOpenUiStyles: () -> Unit,
   onOpenThemeColors: () -> Unit,
   onOpenWebPage: (String) -> Unit,
 ) {
@@ -33,8 +34,8 @@ fun SettingsScreen(
   )
   val actions = SettingsActions(
     onBack = onBack,
+    onOpenUiStyles = onOpenUiStyles,
     onOpenThemeColors = onOpenThemeColors,
-    onSelectUiStyle = SettingsRepository::setUiStyle,
     onToggleRaiseECodeBrightness = {
       raiseECodeBrightness = !raiseECodeBrightness
       SettingsRepository.raiseECodeBrightness = raiseECodeBrightness
@@ -65,8 +66,8 @@ internal data class SettingsUiState(
 
 internal data class SettingsActions(
   val onBack: () -> Unit,
+  val onOpenUiStyles: () -> Unit,
   val onOpenThemeColors: () -> Unit,
-  val onSelectUiStyle: (UiStyle) -> Unit,
   val onToggleRaiseECodeBrightness: () -> Unit,
   val onToggleCampusRunningAlwaysDark: () -> Unit,
   val onTogglePrintResponseBody: () -> Unit,
