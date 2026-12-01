@@ -34,7 +34,11 @@ internal fun ECodePanel(
         // 以手机宽度下的二维码尺寸为基准，避免在宽屏窗口继续放大。
         val minimumCodeSize = if (maxHeight < 420.dp) 120.dp else 210.dp
         val codeSize = minOf(maxWidth * 0.58f, maxHeight - 180.dp).coerceIn(minimumCodeSize, 220.dp)
-        val logoMaxWidth = (maxWidth - 112.dp).coerceAtLeast(0.dp)
+        val logo = painterResource(if (isSystemInDarkTheme()) MR.images.logo_white else MR.images.logo_black)
+        val logoHeight = 48.dp
+        // 根据图片比例分配宽度，避免高 DPI 下 Fit 按图片的固有像素宽度缩小校徽。
+        val logoWidth = (logoHeight * (logo.intrinsicSize.width / logo.intrinsicSize.height))
+            .coerceAtMost((maxWidth - 112.dp).coerceAtLeast(0.dp))
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -42,9 +46,9 @@ internal fun ECodePanel(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Image(
-                    painterResource(if (isSystemInDarkTheme()) MR.images.logo_white else MR.images.logo_black),
+                    logo,
                     "Pass QR Code",
-                    Modifier.height(48.dp).widthIn(max = logoMaxWidth)
+                    Modifier.size(width = logoWidth, height = logoHeight)
                         .clickable(onClick = onShowFakeECode),
                     contentScale = ContentScale.Fit,
                 )
