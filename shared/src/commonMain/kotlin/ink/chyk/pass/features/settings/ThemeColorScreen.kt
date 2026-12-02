@@ -4,40 +4,31 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import ink.chyk.pass.repositories.SettingsRepository
+import ink.chyk.pass.repositories.ThemeColorSelection
 import ink.chyk.pass.resources.MR
 import ink.chyk.pass.ui.LocalUiStyle
 import ink.chyk.pass.ui.UiStyle
-import ink.chyk.pass.utils.ColorUtils
 
 @Composable
 fun ThemeColorScreen(onBack: () -> Unit) {
-  val storedSeedColor by SettingsRepository.themeSeedColor.collectAsState()
-  val defaultHsl = remember {
-    with(ColorUtils) { SettingsRepository.DEFAULT_THEME_SEED_COLOR.toHSL() }
-  }
-  val selectedHue = with(ColorUtils) { storedSeedColor.toHSL()[0] }
+  val style = LocalUiStyle.current
+  val selection by SettingsRepository.themeColor.collectAsState()
   val systemDynamicColor by SettingsRepository.useSystemDynamicColor.collectAsState()
   val state = ThemeColorUiState(
-    hue = selectedHue,
-    hasCustomColor = storedSeedColor != SettingsRepository.DEFAULT_THEME_SEED_COLOR,
+    hue = selection.hue,
+    color = Color(selection.argb),
+    hasCustomColor = selection != SettingsRepository.DEFAULT_THEME_COLOR,
     systemDynamicColor = systemDynamicColor,
     dynamicColorAvailable = platformDynamicColorAvailable(),
   )
   val actions = ThemeColorActions(
     onBack = onBack,
     onDynamicColorChanged = SettingsRepository::setUseSystemDynamicColor,
-    onHueChanged = { hue ->
-      SettingsRepository.setThemeSeedColor(
-        Color.hsl(
-          hue = hue,
-          saturation = defaultHsl[1],
-          lightness = defaultHsl[2],
-        ).toArgb(),
-      )
-    },
-    onRestoreDefault = { SettingsRepository.setThemeSeedColor(SettingsRepository.DEFAULT_THEME_SEED_COLOR) },
+    onHueChanged = SettingsRepository::setThemeHue,
+    onColorChanged = { hue, color -> SettingsRepository.setThemeColor(ThemeColorSelection(hue, color.toArgb())) },
+    onRestoreDefault = { SettingsRepository.setThemeColor(SettingsRepository.DEFAULT_THEME_COLOR) },
   )
-  when (LocalUiStyle.current) {
+  when (style) {
     UiStyle.MATERIAL3 -> ThemeColorMaterialContent(state, actions)
     UiStyle.MIUIX -> ThemeColorMiuixContent(state, actions)
   }
@@ -45,6 +36,7 @@ fun ThemeColorScreen(onBack: () -> Unit) {
 
 internal data class ThemeColorUiState(
   val hue: Float,
+  val color: Color,
   val hasCustomColor: Boolean,
   val systemDynamicColor: Boolean,
   val dynamicColorAvailable: Boolean?,
@@ -62,5 +54,6 @@ internal data class ThemeColorActions(
   val onBack: () -> Unit,
   val onDynamicColorChanged: (Boolean) -> Unit,
   val onHueChanged: (Float) -> Unit,
+  val onColorChanged: (Float, Color) -> Unit,
   val onRestoreDefault: () -> Unit,
 )

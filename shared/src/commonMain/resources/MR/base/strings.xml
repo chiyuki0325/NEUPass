@@ -115,6 +115,7 @@
     <string name="theme_colors_description">选择应用使用的主题颜色。</string>
     <string name="custom_theme_color_description">在调色盘中选择一种主题颜色。</string>
     <string name="theme_color_palette">主题颜色调色盘</string>
+    <string name="theme_color_hue">色相</string>
     <string name="system_dynamic_color">跟随系统取色</string>
     <string name="system_dynamic_color_description">根据壁纸使用 Android 系统配色。</string>
     <string name="system_dynamic_color_unavailable">需要 Android 12 或更高版本。</string>

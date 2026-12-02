@@ -6,7 +6,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.rememberDynamicColorScheme
 import ink.chyk.pass.repositories.SettingsRepository
@@ -17,12 +16,14 @@ fun AppTheme(
     content: @Composable () -> Unit,
 ) {
     val useSystemDynamicColor by SettingsRepository.useSystemDynamicColor.collectAsState()
-    val seedColor by SettingsRepository.themeSeedColor.collectAsState()
-    val colorScheme = if (useSystemDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val systemColorActive = useSystemDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val colorScheme = if (systemColorActive) {
         val context = LocalContext.current
         if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
-        rememberDynamicColorScheme(seedColor = Color(seedColor), isDark = darkTheme)
+        rememberDynamicColorScheme(seedColor = materialThemeSeed(), isDark = darkTheme)
     }
-    MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
+    CompositionLocalProvider(LocalSystemColorActive provides systemColorActive) {
+        MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
+    }
 }

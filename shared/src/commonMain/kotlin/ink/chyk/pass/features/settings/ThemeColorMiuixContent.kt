@@ -1,14 +1,18 @@
 package ink.chyk.pass.features.settings
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.tencent.tmm.kmmresource.compose.painterResource
 import com.tencent.tmm.kmmresource.compose.stringResource
 import ink.chyk.pass.components.MiuixPageTopBar
 import ink.chyk.pass.resources.MR
+import ink.chyk.pass.utils.ColorUtils
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -28,9 +32,12 @@ internal fun ThemeColorMiuixContent(state: ThemeColorUiState, actions: ThemeColo
       )
     },
   ) { padding ->
+    val colors = MiuixTheme.colorScheme
+    val systemColor = state.usesSystemDynamicColor
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
       Column(
-        modifier = Modifier.widthIn(max = 640.dp).fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+          .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         state.dynamicColorAvailable?.let { available ->
@@ -53,12 +60,21 @@ internal fun ThemeColorMiuixContent(state: ThemeColorUiState, actions: ThemeColo
             )
           }
         }
-        Text(
-          text = stringResource(state.description),
-          style = MiuixTheme.textStyles.body2,
-          color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        ThemeColorPicker(state, actions, Modifier.fillMaxWidth().weight(1f))
+        if (systemColor) {
+          Text(
+            text = stringResource(MR.strings.disable_system_dynamic_color_hint),
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceVariantSummary,
+          )
+        }
+        Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+          MiuixColorPalette(
+            color = if (systemColor) colors.primary else state.color,
+            hue = if (systemColor) with(ColorUtils) { colors.primary.toArgb().toHSL()[0] } else state.hue,
+            enabled = !systemColor,
+            onColorChanged = actions.onColorChanged,
+          )
+        }
         TextButton(
           text = stringResource(MR.strings.restore_default_theme_color),
           onClick = actions.onRestoreDefault,

@@ -29,6 +29,8 @@ object ColorUtils {
     return hsl
   }
 
+  internal fun Int.withHue(hue: Float): Int = hslToColor(toHSL().also { it[0] = hue })
+
   fun <K, V> MutableMap<K, V>.getOrSet(key: K, defaultValue: () -> V): V {
     return if (containsKey(key)) {
       this[key]!!

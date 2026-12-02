@@ -3,6 +3,7 @@ package ink.chyk.pass.repositories
 import com.ctrip.flight.mmkv.defaultMMKV
 import ink.chyk.pass.ui.UiStyle
 import ink.chyk.pass.utils.AppLog
+import ink.chyk.pass.utils.ColorUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -13,13 +14,17 @@ import kotlinx.coroutines.flow.asStateFlow
  * UI 与业务代码不再直接操作 MMKV。
  */
 object SettingsRepository {
-  val DEFAULT_THEME_SEED_COLOR = 0xFF204198.toInt()
+  internal val DEFAULT_THEME_COLOR = with(ColorUtils) {
+    val argb = 0xFF204198.toInt()
+    ThemeColorSelection(argb.toHSL()[0], argb)
+  }
 
   private const val KEY_RAISE_ECODE_BRIGHTNESS = "ecode_raise_brightness"
   private const val KEY_CAMPUS_RUNNING_ALWAYS_DARK = "campus_running_always_dark"
   private const val KEY_REDACT_SENSITIVE_INFO = "redact_sensitive_info"
   private const val KEY_PRINT_RESPONSE_BODY = "print_response_body"
   private const val KEY_THEME_SEED_COLOR = "theme_seed_color"
+  private const val KEY_THEME_HUE = "theme_hue"
   private const val KEY_USE_SYSTEM_DYNAMIC_COLOR = "use_system_dynamic_color"
   private const val KEY_UI_STYLE = "ui_style"
 
@@ -33,10 +38,13 @@ object SettingsRepository {
     MutableStateFlow(mmkv.getBoolean(KEY_PRINT_RESPONSE_BODY, false))
   }
   val printResponseBody get() = _printResponseBody.asStateFlow()
-  private val _themeSeedColor by lazy {
-    MutableStateFlow(mmkv.getInt(KEY_THEME_SEED_COLOR, DEFAULT_THEME_SEED_COLOR))
+  private val _themeColor by lazy {
+    val argb = mmkv.getInt(KEY_THEME_SEED_COLOR, DEFAULT_THEME_COLOR.argb)
+    // 旧设置只有 RGB；新设置保留用户选的色相，即使 RGB 本身是无色的灰阶。
+    val hue = with(ColorUtils) { mmkv.getFloat(KEY_THEME_HUE, argb.toHSL()[0]) }
+    MutableStateFlow(ThemeColorSelection(hue, argb))
   }
-  val themeSeedColor get() = _themeSeedColor.asStateFlow()
+  internal val themeColor get() = _themeColor.asStateFlow()
   private val _useSystemDynamicColor by lazy {
     MutableStateFlow(mmkv.getBoolean(KEY_USE_SYSTEM_DYNAMIC_COLOR, true))
   }
@@ -63,9 +71,16 @@ object SettingsRepository {
     _printResponseBody.value = value
   }
 
-  fun setThemeSeedColor(value: Int) {
-    mmkv[KEY_THEME_SEED_COLOR] = value
-    _themeSeedColor.value = value
+  internal fun setThemeHue(hue: Float) {
+    val argb = with(ColorUtils) { _themeColor.value.argb.withHue(hue) }
+    setThemeColor(ThemeColorSelection(hue, argb))
+  }
+
+  internal fun setThemeColor(value: ThemeColorSelection) {
+    if (_themeColor.value == value) return
+    mmkv[KEY_THEME_SEED_COLOR] = value.argb
+    mmkv[KEY_THEME_HUE] = value.hue
+    _themeColor.value = value
   }
 
   fun setUseSystemDynamicColor(value: Boolean) {
@@ -92,3 +107,5 @@ object SettingsRepository {
       mmkv[KEY_CAMPUS_RUNNING_ALWAYS_DARK] = value
     }
 }
+
+internal data class ThemeColorSelection(val hue: Float, val argb: Int)
