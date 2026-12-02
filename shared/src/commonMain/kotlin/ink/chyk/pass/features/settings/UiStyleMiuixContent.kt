@@ -1,7 +1,10 @@
 package ink.chyk.pass.features.settings
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,7 +19,6 @@ import ink.chyk.pass.resources.MR
 import ink.chyk.pass.ui.AppMiuixTheme
 import ink.chyk.pass.ui.platformScaffoldContentWindowInsets
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
@@ -37,11 +39,21 @@ internal fun UiStyleMiuixContent(
     topBar = { MiuixPageTopBar(stringResource(MR.strings.ui_style), onBack = actions.onBack) },
   ) { padding ->
     UiStyleChoices(state, actions, scrollState, Modifier.padding(padding)) { title, description, selected, onSelect ->
-      UiStyleOptionRow(selected, onSelect, radio = { RadioButton(selected = selected, onClick = null) }) {
+      UiStyleOptionRow(selected, onSelect, radio = { MiuixStyleRadioIndicator(selected) }) {
         Text(title, style = MiuixTheme.textStyles.headline1, fontWeight = FontWeight.SemiBold)
         Text(description, style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
       }
     }
+  }
+}
+
+@Composable
+private fun MiuixStyleRadioIndicator(selected: Boolean) {
+  val colors = MiuixTheme.colorScheme
+  val tint = if (selected) colors.primary else colors.onSurfaceVariantSummary
+  // miuix 的单选控件未选中时不画图标；这里需要两项都明确可选。
+  Box(Modifier.size(22.dp).border(2.dp, tint, CircleShape), contentAlignment = Alignment.Center) {
+    if (selected) Box(Modifier.size(10.dp).background(tint, CircleShape))
   }
 }
 
